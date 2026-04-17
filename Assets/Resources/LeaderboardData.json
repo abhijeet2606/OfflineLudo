@@ -1,0 +1,34 @@
+{
+  "tiers": [
+    {
+      "tierName": "Bronze",
+      "entries": [
+        { "name": "Abhijeet2025", "rank": 1, "trophies": 2500, "avatarName": "Player1" },
+        { "name": "Sanjeev2025", "rank": 2, "trophies": 2400, "avatarName": "Player2" },
+        { "name": "Rahul2025", "rank": 3, "trophies": 2300, "avatarName": "Player3" },
+        { "name": "Amit2025", "rank": 4, "trophies": 2200, "avatarName": "Player4" },
+        { "name": "Priya2025", "rank": 5, "trophies": 2100, "avatarName": "Player1" },
+        { "name": "Neha2025", "rank": 6, "trophies": 2000, "avatarName": "Player2" },
+        { "name": "Vikram2025", "rank": 7, "trophies": 1900, "avatarName": "Player3" },
+        { "name": "Sunil2025", "rank": 8, "trophies": 1800, "avatarName": "Player4" }
+      ]
+    },
+    {
+      "tierName": "Silver",
+      "entries": [
+        { "name": "MasterLudo", "rank": 1, "trophies": 5000, "avatarName": "Player1" },
+        { "name": "KingOfDice", "rank": 2, "trophies": 4800, "avatarName": "Player2" },
+        { "name": "SilverSurfer", "rank": 3, "trophies": 4600, "avatarName": "Player3" },
+        { "name": "QuickWin", "rank": 4, "trophies": 4400, "avatarName": "Player4" }
+      ]
+    },
+    {
+      "tierName": "Gold",
+      "entries": [
+        { "name": "GoldDigger", "rank": 1, "trophies": 10000, "avatarName": "Player4" },
+        { "name": "GoldenEye", "rank": 2, "trophies": 9500, "avatarName": "Player1" },
+        { "name": "RichLudo", "rank": 3, "trophies": 9000, "avatarName": "Player2" }
+      ]
+    }
+  ]
+}
