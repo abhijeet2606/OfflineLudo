@@ -1,0 +1,18 @@
+﻿<Solution>
+  <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="GoogleMobileAds.Mediation.IronSource.Android.csproj" />
+  <Project Path="GoogleMobileAds.Mediation.UnityAds.Android.csproj" />
+  <Project Path="GoogleMobileAds.Mediation.IronSource.Common.csproj" />
+  <Project Path="endel.nativewebsocket.csproj" />
+  <Project Path="GoogleMobileAds.Editor.csproj" />
+  <Project Path="GoogleMobileAds.Mediation.UnityAds.Common.csproj" />
+  <Project Path="GoogleMobileAds.Mediation.UnityAds.Api.csproj" />
+  <Project Path="GoogleMobileAds.Mediation.AppLovin.iOS.csproj" />
+  <Project Path="GoogleMobileAds.Mediation.IronSource.iOS.csproj" />
+  <Project Path="GoogleMobileAds.Mediation.UnityAds.iOS.csproj" />
+  <Project Path="GoogleMobileAds.Mediation.AppLovin.Api.csproj" />
+  <Project Path="GoogleMobileAds.Mediation.IronSource.Mediation.csproj" />
+  <Project Path="GoogleMobileAds.Mediation.AppLovin.Common.csproj" />
+  <Project Path="GoogleMobileAds.Mediation.IronSource.Api.csproj" />
+  <Project Path="GoogleMobileAds.Mediation.AppLovin.Android.csproj" />
+</Solution>
