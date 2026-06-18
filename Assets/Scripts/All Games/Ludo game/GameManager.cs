@@ -226,6 +226,7 @@ public class GameManager : MonoBehaviour
     }
 
     public bool practiceMode = false;
+    public int currentBetAmount = 0;
 
     private void Update()
     {
@@ -682,6 +683,49 @@ public class GameManager : MonoBehaviour
             canDiceRoll = false; // Disable dice rolling
             this.isGameOver = true; // Set game over flag
             UpdateResultPanels();
+
+            // Track Game Played/Won Mission
+            if (MissionProgressManager.Instance != null)
+            {
+                MissionProgressManager.Instance.OnGamePlayed();
+                
+                // Assuming playerIndex 0 is the local player (Blue)
+                if (playerRanks[0] == 1)
+                {
+                    MissionProgressManager.Instance.OnGameWon();
+                }
+            }
+
+            // Practice Mode Rewards/Deductions (Playing with Bots)
+            if (practiceMode)
+            {
+                if (playerRanks[0] == 1) // Win
+                {
+                    // Random trophy reward between 10-15
+                    int trophyReward = UnityEngine.Random.Range(10, 16);
+                    ProgressDataManager.Instance.AddTrophies(trophyReward);
+                    
+                    // Reward the player with coins (Double the bet)
+                    // The user confirmed that in practice mode they will surely play with coins
+                    int coinReward = currentBetAmount * 2;
+                    ProgressDataManager.Instance.AddCoins(coinReward);
+                    
+                    Debug.Log($"[GameManager] Practice Mode Win! Rewarding {coinReward} coins and {trophyReward} trophies (Bet: {currentBetAmount})");
+                }
+                else // Loss
+                {
+                    // Random trophy deduction between 2-5
+                    int trophyDeduction = -UnityEngine.Random.Range(2, 6);
+                    ProgressDataManager.Instance.AddTrophies(trophyDeduction);
+                    
+                    // Coins are already deducted when the game starts in PracticeModeBetUI.cs
+                    Debug.Log($"[GameManager] Practice Mode Loss. Deducting {Mathf.Abs(trophyDeduction)} trophies. (Bet of {currentBetAmount} was lost)");
+                }
+            }
+            else
+            {
+                Debug.Log("[GameManager] Local multiplayer game - no rewards given");
+            }
         }
     }
 

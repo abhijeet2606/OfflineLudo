@@ -14,11 +14,11 @@ public class GoogleAdsManager : MonoBehaviour
     public bool useAdaptiveBanner = true;
 
     [Header("Android AdMob (keep as-is)")]
-    [SerializeField] private string androidAppId = "ca-app-pub-4650825417220512~9631274905";
-    [SerializeField] private string androidBannerId = "ca-app-pub-4650825417220512/5365545071";
-    [SerializeField] private string androidInterstitialId = "ca-app-pub-4650825417220512/2739381734";
-    [SerializeField] private string androidRewardedId = "ca-app-pub-4650825417220512/4613933708";
-    [SerializeField] private string androidLongRewardedId = "ca-app-pub-4650825417220512/8014940908";
+    [SerializeField] private string androidAppId = "ca-app-pub-4650825417220512~6212839144";
+    [SerializeField] private string androidBannerId = "ca-app-pub-4650825417220512/9684142885";
+    [SerializeField] private string androidInterstitialId = "ca-app-pub-4650825417220512/3269508852";
+    [SerializeField] private string androidRewardedId = "ca-app-pub-4650825417220512/1684964448";
+    [SerializeField] private string androidLongRewardedId = "ca-app-pub-4650825417220512/8371061210";
 
     [Header("iOS AdMob (fill these later)")]
     [SerializeField] private string iosAppId = "ca-app-pub-4650825417220512~6160008802";
@@ -249,12 +249,36 @@ public class GoogleAdsManager : MonoBehaviour
             {
                 isInterstitialLoaded = false;
                 LoadInterstitialAd();
+                
+                // If this was a fallback for rewarded ad, give the reward!
+                if (useInterstitialAsFallback)
+                {
+                    useInterstitialAsFallback = false;
+                    Debug.Log("[Ads] Interstitial fallback closed, giving reward!");
+                    if (onRewardedCompleteCallback != null)
+                    {
+                        onRewardedCompleteCallback?.Invoke(true);
+                        onRewardedCompleteCallback = null;
+                    }
+                }
             };
 
             ad.OnAdFullScreenContentFailed += (iError) =>
             {
                 Debug.LogWarning($"[Ads] Interstitial show failed: {iError}");
                 isInterstitialLoaded = false;
+                
+                // If this was a fallback for rewarded ad, try to show no ads popup
+                if (useInterstitialAsFallback)
+                {
+                    useInterstitialAsFallback = false;
+                    ShowNoAdsAvailablePopup();
+                    if (onRewardedCompleteCallback != null)
+                    {
+                        onRewardedCompleteCallback?.Invoke(false);
+                        onRewardedCompleteCallback = null;
+                    }
+                }
             };
         });
     }
@@ -281,6 +305,9 @@ public class GoogleAdsManager : MonoBehaviour
     #endregion
 
     #region REWARDED
+    private bool wasRewardedThisSession = false;
+    private bool useInterstitialAsFallback = false;
+    
     public void LoadRewardedAd(bool isLongAd)
     {
         if (!useAdMob) return;
@@ -308,6 +335,13 @@ public class GoogleAdsManager : MonoBehaviour
 
             ad.OnAdFullScreenContentClosed += () =>
             {
+                Debug.Log("[Ads] Rewarded ad closed");
+                if (onRewardedCompleteCallback != null)
+                {
+                    onRewardedCompleteCallback?.Invoke(wasRewardedThisSession);
+                    onRewardedCompleteCallback = null;
+                }
+                wasRewardedThisSession = false;
                 isRewardedLoaded = false;
                 LoadRewardedAd(false);
             };
@@ -315,6 +349,12 @@ public class GoogleAdsManager : MonoBehaviour
             ad.OnAdFullScreenContentFailed += (iError) =>
             {
                 Debug.LogWarning($"[Ads] Rewarded show failed: {iError}");
+                if (onRewardedCompleteCallback != null)
+                {
+                    onRewardedCompleteCallback?.Invoke(false);
+                    onRewardedCompleteCallback = null;
+                }
+                wasRewardedThisSession = false;
                 isRewardedLoaded = false;
             };
         });
@@ -322,24 +362,66 @@ public class GoogleAdsManager : MonoBehaviour
 
     public void ShowRewardedAd(Action<bool> onComplete, bool skipReward = false)
     {
-        onRewardedCompleteCallback = onComplete;
+        onRewardedCompleteCallback = (success) =>
+        {
+            onComplete?.Invoke(success && !skipReward);
+        };
+        wasRewardedThisSession = false;
+        useInterstitialAsFallback = false;
 
         if (IsNoAds()) { Debug.Log("[Ads] NO_ADS active - skipping rewarded."); onComplete?.Invoke(false); return; }
 
+        // First try to show rewarded ad
         if (useAdMob && isRewardedLoaded && rewardedAd != null && rewardedAd.CanShowAd())
         {
             Debug.Log("[Ads] Showing AdMob Rewarded");
+            
             rewardedAd.Show(reward =>
             {
-                // reward callback from SDK
-                onRewardedCompleteCallback?.Invoke(!skipReward);
+                Debug.Log("[Ads] Rewarded ad rewarded");
+                wasRewardedThisSession = true;
             });
             return;
         }
 
-        Debug.Log("[Ads] No rewarded available.");
+        // If no rewarded, try interstitial as fallback
+        Debug.Log("[Ads] No rewarded available, trying interstitial as fallback...");
+        if (useAdMob && isInterstitialLoaded && interstitialAd != null && interstitialAd.CanShowAd())
+        {
+            Debug.Log("[Ads] Showing Interstitial as fallback for Rewarded");
+            useInterstitialAsFallback = true;
+            interstitialAd.Show();
+            lastInterstitialTime = Time.time;
+            return;
+        }
+
+        // If neither rewarded nor interstitial available, show popup and return false
+        Debug.Log("[Ads] No ads available.");
+        ShowNoAdsAvailablePopup();
         onComplete?.Invoke(false);
     }
+    // Method to show "No Ads Available" popup 
+    private void ShowNoAdsAvailablePopup() 
+    { 
+        // Check if SpinWheelManager exists and use its status panel first! 
+        SpinWheelManager spinWheelManager = FindObjectOfType<SpinWheelManager>(); 
+        if (spinWheelManager != null) 
+        { 
+            spinWheelManager.ShowStatus("No ads available right now!"); 
+            return; 
+        } 
+
+        // Check if RewardAdButtonManager exists and use its status panel 
+        RewardAdButtonManager rewardAdButtonManager = FindObjectOfType<RewardAdButtonManager>(); 
+        if (rewardAdButtonManager != null) 
+        { 
+            rewardAdButtonManager.ShowStatus("No ads available right now!"); 
+            return; 
+        } 
+
+        // If no managers found, just log for now 
+        Debug.LogWarning("[Ads] No ads available popup would be shown here!"); 
+    } 
     #endregion
 
     #region PUBLIC HELPERS

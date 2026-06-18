@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a187246822bbb47529482707f3e0eff8, type: 3}
   m_Name: GoogleMobileAdsSettings
   m_EditorClassIdentifier: 
-  adMobAndroidAppId: ca-app-pub-2890835010958288~5839707897
+  adMobAndroidAppId: ca-app-pub-4650825417220512~6212839144
   adMobIOSAppId: ca-app-pub-4650825417220512~6160008802
   enableKotlinXCoroutinesPackagingOption: 1
   disableOptimizeInitialization: 0

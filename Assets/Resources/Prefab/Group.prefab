@@ -271,7 +271,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 505, y: 125}
+  m_SizeDelta: {x: 525, y: 130}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8567328937967125523
 CanvasRenderer:
@@ -343,16 +343,28 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6d0f23e3db5b63e44b00d919a3a7872a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LeaderboardRowUI
-  BackgroundImage: {fileID: 0}
-  NormalBackgroundObject: {fileID: 0}
+  BackgroundImage: {fileID: 2033126104958670316}
+  NormalBackgroundObject: {fileID: 5792309380460776612}
   HighlightBackgroundObject: {fileID: 0}
-  RankText: {fileID: 0}
-  RankIcon: {fileID: 0}
-  AvatarImage: {fileID: 0}
-  FullNameText: {fileID: 0}
-  TrophiesText: {fileID: 0}
-  TrophyIcon: {fileID: 0}
-  HighlightBackgroundSprite: {fileID: 0}
+  RankText: {fileID: 121002095132780377}
+  RankIcon: {fileID: 162365766175210329}
+  AvatarImage: {fileID: 3969119581999903994}
+  FullNameText: {fileID: 2334263605368074099}
+  TrophiesText: {fileID: 5498487969880113857}
+  TrophyIcon: {fileID: 9150646924330254334}
+  HighlightBackgroundSprite: {fileID: 21300000, guid: 4a85dc796d21e1b44931ecbaebee9182, type: 3}
+  availableAvatars:
+  - {fileID: 21300000, guid: bb0c953267f8dee4ea6c22e92c868656, type: 3}
+  - {fileID: 21300000, guid: be836c34f2275ae49a623cbd3a2c436b, type: 3}
+  - {fileID: 21300000, guid: a295cdafe39462b43a535512426398b7, type: 3}
+  - {fileID: 21300000, guid: 87d1d31770adb5b4e9ba071e2b0e0ed9, type: 3}
+  - {fileID: 21300000, guid: 5baa700d0195f1542a3e7fd5843f986a, type: 3}
+  - {fileID: 21300000, guid: 5a1c639acd1cfc84986ac417ae0f3cac, type: 3}
+  - {fileID: 21300000, guid: cc3a4bedc98ca7447b687fb2de35405b, type: 3}
+  - {fileID: 21300000, guid: f35c5b4ed4a943f44a2f901d1b13d9af, type: 3}
+  - {fileID: 21300000, guid: db11facd8a7d9634094b80acf5d12884, type: 3}
+  - {fileID: 21300000, guid: d86c924a296b14041aae962c854219d7, type: 3}
+  - {fileID: 21300000, guid: fafd770962994744e84c6fa15553bd1b, type: 3}
 --- !u!1 &6450631845094325425
 GameObject:
   m_ObjectHideFlags: 0

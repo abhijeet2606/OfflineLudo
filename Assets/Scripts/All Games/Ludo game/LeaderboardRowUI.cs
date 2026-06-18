@@ -22,6 +22,7 @@ public class LeaderboardRowUI : MonoBehaviour
     public Text TrophiesText;
     public Image TrophyIcon;
     public Sprite HighlightBackgroundSprite;
+    public Sprite[] availableAvatars; // Assign your 10 images here in the prefab Inspector
 
     private Sprite defaultBackgroundSprite;
     private bool defaultNormalObjectActive;
@@ -57,7 +58,7 @@ public class LeaderboardRowUI : MonoBehaviour
         if (HighlightBackgroundObject != null) defaultHighlightObjectActive = HighlightBackgroundObject.activeSelf;
     }
 
-    public void SetData(LeaderboardPlayerData data)
+    public void SetData(LeaderboardPlayerData data, string avatarFolderPath = "UI Sprites/Home Screen")
     {
         if (data == null) return;
         
@@ -65,7 +66,48 @@ public class LeaderboardRowUI : MonoBehaviour
         if (FullNameText != null) FullNameText.text = string.IsNullOrEmpty(data.name) ? "-" : data.name;
         if (TrophiesText != null) TrophiesText.text = data.trophies >= 0 ? data.trophies.ToString() : "0";
         
-        // You can also load avatar based on data.avatarName if needed
+        if (AvatarImage != null && !string.IsNullOrEmpty(data.avatarName))
+        {
+            // First check if it's assigned in the prefab array (more efficient)
+            if (availableAvatars != null && availableAvatars.Length > 0)
+            {
+                // Try to find by name match or by index if the name ends with a number
+                Sprite matched = null;
+                foreach (var s in availableAvatars)
+                {
+                    if (s != null && s.name == data.avatarName)
+                    {
+                        matched = s;
+                        break;
+                    }
+                }
+
+                if (matched != null)
+                {
+                    AvatarImage.sprite = matched;
+                    return;
+                }
+                
+                // If not found by name, try parsing as an index (e.g., "Avatar5" -> index 4)
+                string numOnly = System.Text.RegularExpressions.Regex.Replace(data.avatarName, "[^0-9]", "");
+                if (int.TryParse(numOnly, out int index))
+                {
+                    // Adjust if it's 1-based index like Avatar1 -> index 0
+                    if (data.avatarName.Contains("Avatar")) index -= 1; 
+
+                    if (index >= 0 && index < availableAvatars.Length)
+                    {
+                        AvatarImage.sprite = availableAvatars[index];
+                        return;
+                    }
+                }
+            }
+
+            // Fallback: Load from Resources if not in array
+            string fullPath = avatarFolderPath + "/" + data.avatarName;
+            Sprite avatarSprite = Resources.Load<Sprite>(fullPath);
+            if (avatarSprite != null) AvatarImage.sprite = avatarSprite;
+        }
     }
 
     public void SetData(int rank, string fullName, int trophies)

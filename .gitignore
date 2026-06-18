@@ -1,19 +1,161 @@
+# Unity generated folders
 [Ll]ibrary/
 [Tt]emp/
 [Oo]bj/
 [Bb]uild/
 [Bb]uilds/
 [Ll]ogs/
+[Mm]emoryCaptures/
+
+# User-specific folder (editor prefs
 UserSettings/
 
+# Visual Studio / Rider / VS Code
+.vs/
+.vscode/
 *.csproj
 *.unityproj
 *.sln
+*.suo
+*.tmp
 *.user
+*.userprefs
 *.pidb
 *.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.idea/
+*.swp
 
-.vscode/
+# OS generated
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Packages (keep manifest and packages-lock
+# Packages/
+
+# Crashlytics generated
+crashlytics-build.properties
+
+# NuGet Packages Directory
+packages/
+
+# UnityVS
+UnityVS.Log.txt
+*.UnityVS.userprefs
+
+# Package Cache
+.svn/
+*.svn/
+
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+build/
+bld/
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio cache/options directory
 .vs/
 
-.DS_Store
+# Build results of an ATL build
+[Dd]ebugPS/
+[Rr]eleasePS/
+dlldata.c
+
+# Build results of a C++ project
+[Dd]ebug/
+[Rr]elease/
+ARM/
+*.aps
+*.ncb
+*.opensdf
+*.sdf
+*.cachefile
+
+# Visual Studio cache files
+*.aps
+*.ncb
+*.opensdf
+*.sdf
+*.cachefile
+
+# Mono auto generated
+*.orig
+
+# Build folder
+[Bb]uild/
+
+# Unity3D generated meta files
+*.pidb.meta
+
+# Unity3D generated file on restart
+Assets/Plugins/Editor/JetBrains/
+Assets/Plugins/Editor/JetBrains.meta
+
+# Rider
+.idea/
+*.sln.dotsettings
+*.sln.dotsettings.user
+*.csproj.dotsettings
+
+# UnityYAMLMerge
+*.orig
+
+# PlasticSCM
+.ignore
+
+# Plastic workspace
+.plastic/
+
+# Collab ignore
+Collab/
+
+# Local settings for the collab feature in the editor
+Library/
+
+# Unitypackage temporary
+*.unitypackage
+
+# Crashlytics
+crashlytics-build.properties
+
+# Packages from Unity Package Manager
+# Packages/
+
+# Unity Package Manager (UPM) cache
+Library/PackageCache/
+
+# Generated .meta files can be committed
+# *.meta
+
+# MemoryProfiler captures
+MemoryCaptures/
+
+# Profiler captures
+*.raw
+
+# Unity input system generated code
+Assets/InputSystem/
+
+# Unity TextMesh Pro generated files
+Assets/TextMesh Pro/Resources/TextMesh Pro Settings.asset
+
+# Build artifacts and temporary files
+.utmp/
+Apk/
+OfflineLudo_XCode/
+*.keystore

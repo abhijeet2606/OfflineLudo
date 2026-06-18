@@ -65,6 +65,12 @@ public class PathPoint : MonoBehaviour
                 removePlayerPiece(pieceToRevert);
                 capturedOpponent = true;
                 
+                // Track Pawn Captured Mission
+                if (MissionProgressManager.Instance != null)
+                {
+                    MissionProgressManager.Instance.OnPawnCaptured();
+                }
+
                 // Play capturing sound
                 GameManager.gm.capturingClip.Play();
             }

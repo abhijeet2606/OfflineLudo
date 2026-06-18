@@ -1,0 +1,124 @@
+{
+  "success": true,
+  "data": {
+    "daily": {
+      "_id": "daily_period_id",
+      "periodType": 8500,
+      "startDate": "2024-01-01T00:00:00Z",
+      "endDate": "2024-12-31T23:59:59Z",
+      "days": [
+        {
+          "day": 1,
+          "challenges": [
+            { "challengeId": "d1_1", "title": "Roll 5 Sixes", "slot": 1, "taskType": 8010, "target": 5, "rewardCoins": 50, "difficulty": 8100 },
+            { "challengeId": "d1_2", "title": "Capture 2 Pawns", "slot": 2, "taskType": 8011, "target": 2, "rewardCoins": 100, "difficulty": 8100 },
+            { "challengeId": "d1_3", "title": "Win 1 Game", "slot": 3, "taskType": 8014, "target": 1, "rewardCoins": 150, "difficulty": 8101 },
+            { "challengeId": "d1_4", "title": "Play 1 Game", "slot": 4, "taskType": 8013, "target": 1, "rewardCoins": 50, "difficulty": 8100 },
+            { "challengeId": "d1_5", "title": "Roll 10 Sixes", "slot": 5, "taskType": 8010, "target": 10, "rewardCoins": 100, "difficulty": 8101 },
+            { "challengeId": "d1_6", "title": "Capture 5 Pawns", "slot": 6, "taskType": 8011, "target": 5, "rewardCoins": 250, "difficulty": 8102 }
+          ]
+        },
+        {
+          "day": 2,
+          "challenges": [
+            { "challengeId": "d2_1", "title": "Play 2 Games", "slot": 1, "taskType": 8013, "target": 2, "rewardCoins": 100, "difficulty": 8100 },
+            { "challengeId": "d2_2", "title": "Roll 15 Sixes", "slot": 2, "taskType": 8010, "target": 15, "rewardCoins": 150, "difficulty": 8101 },
+            { "challengeId": "d2_3", "title": "Win 1 Game", "slot": 3, "taskType": 8014, "target": 1, "rewardCoins": 200, "difficulty": 8102 },
+            { "challengeId": "d2_4", "title": "Capture 3 Pawns", "slot": 4, "taskType": 8011, "target": 3, "rewardCoins": 150, "difficulty": 8100 },
+            { "challengeId": "d2_5", "title": "Reach Home with 2 Pawns", "slot": 5, "taskType": 8012, "target": 2, "rewardCoins": 300, "difficulty": 8101 },
+            { "challengeId": "d2_6", "title": "Win 2 Games", "slot": 6, "taskType": 8014, "target": 2, "rewardCoins": 500, "difficulty": 8102 }
+          ]
+        },
+        {
+          "day": 3,
+          "challenges": [
+            { "challengeId": "d3_1", "title": "Capture 6 Pawns", "slot": 1, "taskType": 8011, "target": 6, "rewardCoins": 300, "difficulty": 8101 },
+            { "challengeId": "d3_2", "title": "Reach Home with 3 Pawns", "slot": 2, "taskType": 8012, "target": 3, "rewardCoins": 450, "difficulty": 8102 },
+            { "challengeId": "d3_3", "title": "Roll 20 Sixes", "slot": 3, "taskType": 8010, "target": 20, "rewardCoins": 200, "difficulty": 8101 },
+            { "challengeId": "d3_4", "title": "Play 3 Games", "slot": 4, "taskType": 8013, "target": 3, "rewardCoins": 150, "difficulty": 8100 },
+            { "challengeId": "d3_5", "title": "Capture 8 Pawns", "slot": 5, "taskType": 8011, "target": 8, "rewardCoins": 400, "difficulty": 8101 },
+            { "challengeId": "d3_6", "title": "Win 3 Games", "slot": 6, "taskType": 8014, "target": 3, "rewardCoins": 750, "difficulty": 8102 }
+          ]
+        },
+        {
+          "day": 4,
+          "challenges": [
+            { "challengeId": "d4_1", "title": "Win 4 Games", "slot": 1, "taskType": 8014, "target": 4, "rewardCoins": 1000, "difficulty": 8102 },
+            { "challengeId": "d4_2", "title": "Play 4 Games", "slot": 2, "taskType": 8013, "target": 4, "rewardCoins": 200, "difficulty": 8101 },
+            { "challengeId": "d4_3", "title": "Capture 10 Pawns", "slot": 3, "taskType": 8011, "target": 10, "rewardCoins": 500, "difficulty": 8102 },
+            { "challengeId": "d4_4", "title": "Roll 25 Sixes", "slot": 4, "taskType": 8010, "target": 25, "rewardCoins": 250, "difficulty": 8101 },
+            { "challengeId": "d4_5", "title": "Reach Home with 4 Pawns", "slot": 5, "taskType": 8012, "target": 4, "rewardCoins": 600, "difficulty": 8102 },
+            { "challengeId": "d4_6", "title": "Win 5 Games", "slot": 6, "taskType": 8014, "target": 5, "rewardCoins": 1250, "difficulty": 8102 }
+          ]
+        },
+        {
+          "day": 5,
+          "challenges": [
+            { "challengeId": "d5_1", "title": "Roll 30 Sixes", "slot": 1, "taskType": 8010, "target": 30, "rewardCoins": 300, "difficulty": 8101 },
+            { "challengeId": "d5_2", "title": "Reach Home with 5 Pawns", "slot": 2, "taskType": 8012, "target": 5, "rewardCoins": 750, "difficulty": 8102 },
+            { "challengeId": "d5_3", "title": "Play 5 Games", "slot": 3, "taskType": 8013, "target": 5, "rewardCoins": 250, "difficulty": 8101 },
+            { "challengeId": "d5_4", "title": "Capture 12 Pawns", "slot": 4, "taskType": 8011, "target": 12, "rewardCoins": 600, "difficulty": 8102 },
+            { "challengeId": "d5_5", "title": "Roll 40 Sixes", "slot": 5, "taskType": 8010, "target": 40, "rewardCoins": 400, "difficulty": 8101 },
+            { "challengeId": "d5_6", "title": "Win 6 Games", "slot": 6, "taskType": 8014, "target": 6, "rewardCoins": 1500, "difficulty": 8102 }
+          ]
+        },
+        {
+          "day": 6,
+          "challenges": [
+            { "challengeId": "d6_1", "title": "Capture 15 Pawns", "slot": 1, "taskType": 8011, "target": 15, "rewardCoins": 750, "difficulty": 8102 },
+            { "challengeId": "d6_2", "title": "Win 7 Games", "slot": 2, "taskType": 8014, "target": 7, "rewardCoins": 1750, "difficulty": 8102 },
+            { "challengeId": "d6_3", "title": "Roll 50 Sixes", "slot": 3, "taskType": 8010, "target": 50, "rewardCoins": 500, "difficulty": 8101 },
+            { "challengeId": "d6_4", "title": "Play 6 Games", "slot": 4, "taskType": 8013, "target": 6, "rewardCoins": 300, "difficulty": 8101 },
+            { "challengeId": "d6_5", "title": "Reach Home with 6 Pawns", "slot": 5, "taskType": 8012, "target": 6, "rewardCoins": 900, "difficulty": 8102 },
+            { "challengeId": "d6_6", "title": "Capture 20 Pawns", "slot": 6, "taskType": 8011, "target": 20, "rewardCoins": 1000, "difficulty": 8102 }
+          ]
+        },
+        {
+          "day": 7,
+          "challenges": [
+            { "challengeId": "d7_1", "title": "Reach Home with 8 Pawns", "slot": 1, "taskType": 8012, "target": 8, "rewardCoins": 2000, "difficulty": 8102 },
+            { "challengeId": "d7_2", "title": "Win 10 Games", "slot": 2, "taskType": 8014, "target": 10, "rewardCoins": 2500, "difficulty": 8102 },
+            { "challengeId": "d7_3", "title": "Play 10 Games", "slot": 3, "taskType": 8013, "target": 10, "rewardCoins": 500, "difficulty": 8101 },
+            { "challengeId": "d7_4", "title": "Roll 100 Sixes", "slot": 4, "taskType": 8010, "target": 100, "rewardCoins": 1000, "difficulty": 8102 },
+            { "challengeId": "d7_5", "title": "Capture 30 Pawns", "slot": 5, "taskType": 8011, "target": 30, "rewardCoins": 1500, "difficulty": 8102 },
+            { "challengeId": "d7_6", "title": "Win 15 Games", "slot": 6, "taskType": 8014, "target": 15, "rewardCoins": 3750, "difficulty": 8102 }
+          ]
+        }
+      ]
+    },
+    "weekly": {
+      "_id": "weekly_period_id",
+      "periodType": 8501,
+      "days": [
+        {
+          "day": 1,
+          "challenges": [
+            { "challengeId": "w1", "title": "Win 10 Games", "slot": 1, "taskType": 8014, "target": 10, "rewardCoins": 2000, "difficulty": 8102 },
+            { "challengeId": "w2", "title": "Roll 100 Sixes", "slot": 2, "taskType": 8010, "target": 100, "rewardCoins": 1000, "difficulty": 8101 },
+            { "challengeId": "w3", "title": "Capture 30 Pawns", "slot": 3, "taskType": 8011, "target": 30, "rewardCoins": 1500, "difficulty": 8101 },
+            { "challengeId": "w4", "title": "Play 20 Games", "slot": 4, "taskType": 8013, "target": 20, "rewardCoins": 800, "difficulty": 8101 },
+            { "challengeId": "w5", "title": "Reach Home with 20 Pawns", "slot": 5, "taskType": 8012, "target": 20, "rewardCoins": 1200, "difficulty": 8102 },
+            { "challengeId": "w6", "title": "Roll 150 Sixes", "slot": 6, "taskType": 8010, "target": 150, "rewardCoins": 1800, "difficulty": 8102 }
+          ]
+        }
+      ]
+    },
+    "monthly": {
+      "_id": "monthly_period_id",
+      "periodType": 8502,
+      "days": [
+        {
+          "day": 1,
+          "challenges": [
+            { "challengeId": "m1", "title": "Win 50 Games", "slot": 1, "taskType": 8014, "target": 50, "rewardCoins": 10000, "difficulty": 8102 },
+            { "challengeId": "m2", "title": "Reach Home with 100 Pawns", "slot": 2, "taskType": 8012, "target": 100, "rewardCoins": 7500, "difficulty": 8102 },
+            { "challengeId": "m3", "title": "Play 100 Games", "slot": 3, "taskType": 8013, "target": 100, "rewardCoins": 5000, "difficulty": 8101 },
+            { "challengeId": "m4", "title": "Roll 500 Sixes", "slot": 4, "taskType": 8010, "target": 500, "rewardCoins": 6000, "difficulty": 8102 },
+            { "challengeId": "m5", "title": "Capture 200 Pawns", "slot": 5, "taskType": 8011, "target": 200, "rewardCoins": 8000, "difficulty": 8102 },
+            { "challengeId": "m6", "title": "Win 75 Games", "slot": 6, "taskType": 8014, "target": 75, "rewardCoins": 15000, "difficulty": 8102 }
+          ]
+        }
+      ]
+    }
+  }
+}

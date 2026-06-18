@@ -13,9 +13,21 @@ public class IAPManager : MonoBehaviour, IStoreListener
 
     // Product ID must match Play Console + App Store Connect
     public const string PRODUCT_NO_ADS = "no_ads_offline_ludo";
+    
+    // Coin pack product IDs - THESE MUST MATCH WHAT YOU CREATED IN GOOGLE PLAY CONSOLE!
+    public const string PRODUCT_COINS_SMALL = "coins_small";
+    public const string PRODUCT_COINS_MEDIUM = "coins_medium";
+    public const string PRODUCT_COINS_LARGE = "coins_large";
+    public const string PRODUCT_COINS_XL = "coins_xl";
+    public const string PRODUCT_COINS_XXL = "coins_xxl";
+
+    public static Action<string> OnCoinPackPurchased; // productId parameter
+    public static Action<string> OnCoinPackPurchaseFailed; // productId parameter
+    public static Action OnIAPInitialized; // Triggered when IAP is fully initialized
 
     [SerializeField] private GameObject noAdsButton1;
     [SerializeField] private GameObject noAdsButton2;
+    [SerializeField] private GameObject rewardedAdsButton;
     [SerializeField] private string noAdsButton1Name;
     [SerializeField] private string noAdsButton2Name;
 
@@ -48,6 +60,13 @@ public class IAPManager : MonoBehaviour, IStoreListener
 
         // Add non-consumable remove-ads product
         builder.AddProduct(PRODUCT_NO_ADS, ProductType.NonConsumable);
+        
+        // Add consumable coin pack products
+        builder.AddProduct(PRODUCT_COINS_SMALL, ProductType.Consumable);
+        builder.AddProduct(PRODUCT_COINS_MEDIUM, ProductType.Consumable);
+        builder.AddProduct(PRODUCT_COINS_LARGE, ProductType.Consumable);
+        builder.AddProduct(PRODUCT_COINS_XL, ProductType.Consumable);
+        builder.AddProduct(PRODUCT_COINS_XXL, ProductType.Consumable);
 
         UnityPurchasing.Initialize(this, builder);
         Debug.Log("[IAP] Initializing…");
@@ -61,6 +80,10 @@ public class IAPManager : MonoBehaviour, IStoreListener
         Debug.Log("[IAP] Initialized Successfully");
         storeController = controller;
         storeExtensionProvider = extensions;
+
+        // Trigger event so ShopManager knows to refresh
+        try { OnIAPInitialized?.Invoke(); } 
+        catch (Exception e) { Debug.LogWarning("[IAP] OnIAPInitialized error: " + e.Message); }
 
         // Auto-restore purchase
         Product noAds = storeController.products.WithID(PRODUCT_NO_ADS);
@@ -105,6 +128,22 @@ public class IAPManager : MonoBehaviour, IStoreListener
     }
 
     // ----------------------------
+    // BUY COIN PACKS
+    // ----------------------------
+    public void BuyCoinPack(string productId)
+    {
+        if (storeController == null)
+        {
+            Debug.LogWarning("[IAP] Not initialized yet, retrying...");
+            InitializeIAP();
+            return;
+        }
+
+        Debug.Log($"[IAP] Purchasing coin pack: {productId}");
+        storeController.InitiatePurchase(productId);
+    }
+
+    // ----------------------------
     // PURCHASE RESULT
     // ----------------------------
     public PurchaseProcessingResult ProcessPurchase(PurchaseEventArgs args)
@@ -119,6 +158,17 @@ public class IAPManager : MonoBehaviour, IStoreListener
             GameAnalyticsManager.Instance.TrackIapResult(PRODUCT_NO_ADS, true, null);
 
         }
+        else if (IsCoinPackProduct(args.purchasedProduct.definition.id))
+        {
+            // Coin pack purchased - trigger event for ShopManager
+            Debug.Log("[IAP] Coin pack purchased: " + args.purchasedProduct.definition.id);
+            
+            try { OnCoinPackPurchased?.Invoke(args.purchasedProduct.definition.id); } 
+            catch (Exception e) { Debug.LogWarning("[IAP] OnCoinPackPurchased error: " + e.Message); }
+
+            // Track analytics for coin pack
+            GameAnalyticsManager.Instance.TrackIapResult(args.purchasedProduct.definition.id, true, null);
+        }
 
         return PurchaseProcessingResult.Complete;
     }
@@ -127,8 +177,57 @@ public class IAPManager : MonoBehaviour, IStoreListener
     {
         Debug.LogError("[IAP] Purchase Failed: " + failureReason);
 
-        // Track analytics purchase failure
-        GameAnalyticsManager.Instance.TrackIapResult(PRODUCT_NO_ADS, false, failureReason.ToString());
+        if (product.definition.id == PRODUCT_NO_ADS)
+        {
+            // Track analytics purchase failure
+            GameAnalyticsManager.Instance.TrackIapResult(PRODUCT_NO_ADS, false, failureReason.ToString());
+        }
+        else if (IsCoinPackProduct(product.definition.id))
+        {
+            // Coin pack failed - trigger event
+            Debug.LogError("[IAP] Coin pack purchase failed: " + product.definition.id + " | " + failureReason);
+            
+            try { OnCoinPackPurchaseFailed?.Invoke(product.definition.id); } 
+            catch (Exception e) { Debug.LogWarning("[IAP] OnCoinPackPurchaseFailed error: " + e.Message); }
+
+            // Track analytics for coin pack failure
+            GameAnalyticsManager.Instance.TrackIapResult(product.definition.id, false, failureReason.ToString());
+        }
+    }
+
+    private bool IsCoinPackProduct(string productId)
+    {
+        return productId == PRODUCT_COINS_SMALL ||
+               productId == PRODUCT_COINS_MEDIUM ||
+               productId == PRODUCT_COINS_LARGE ||
+               productId == PRODUCT_COINS_XL ||
+               productId == PRODUCT_COINS_XXL;
+    }
+
+    // ----------------------------
+    // GET PRODUCT METADATA (LOCALIZED PRICES)
+    // ----------------------------
+    public string GetLocalizedPrice(string productId)
+    {
+        if (storeController == null) return "";
+
+        Product product = storeController.products.WithID(productId);
+        if (product != null && product.metadata != null)
+        {
+            return product.metadata.localizedPriceString;
+        }
+        return "";
+    }
+
+    public Product GetProduct(string productId)
+    {
+        if (storeController == null) return null;
+        return storeController.products.WithID(productId);
+    }
+
+    public bool IsIAPInitialized()
+    {
+        return storeController != null;
     }
 
     // ----------------------------
@@ -198,6 +297,7 @@ public class IAPManager : MonoBehaviour, IStoreListener
 
         if (noAdsButton1 != null) noAdsButton1.SetActive(false);
         if (noAdsButton2 != null) noAdsButton2.SetActive(false);
+        if (rewardedAdsButton != null) rewardedAdsButton.SetActive(false);
     }
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)

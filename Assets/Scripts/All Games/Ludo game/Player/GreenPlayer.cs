@@ -13,6 +13,10 @@ public class GreenPlayer : PlayerPieces
 
     private void OnMouseDown()
     {
+        if (isCompleted)
+        {
+            return;
+        }
         // Prevent user interaction with green pieces in practice mode
         if (GameManager.gm.practiceMode)
         {
@@ -33,6 +37,10 @@ public class GreenPlayer : PlayerPieces
             }
             if (GameManager.gm.RollingDice == greenRollingDice && isReady)
             {
+                if (!isPathPointAbleableToMove(GameManager.gm.numberOfStepsToMove, numberOfStepToAlreadyMoved, pathMain.greenPath))
+                {
+                    return;
+                }
                 GameManager.gm.canPlayerMove = false;
                 moveSteps(pathMain.greenPath);
                 if (GameManager.gm.ludoOnline.multiplayerMode)
@@ -46,6 +54,10 @@ public class GreenPlayer : PlayerPieces
 
     public void selfClick()
     {
+        if (isCompleted)
+        {
+            return;
+        }
         if (GameManager.gm.RollingDice != null && GameManager.gm.canPlayerMove)
         {
             if (!isReady)
@@ -60,6 +72,10 @@ public class GreenPlayer : PlayerPieces
             }
             if (GameManager.gm.RollingDice == greenRollingDice && isReady)
             {
+                if (!isPathPointAbleableToMove(GameManager.gm.numberOfStepsToMove, numberOfStepToAlreadyMoved, pathMain.greenPath))
+                {
+                    return;
+                }
                 GameManager.gm.canPlayerMove = false;
                 moveSteps(pathMain.greenPath);
                 if (GameManager.gm.ludoOnline.multiplayerMode)

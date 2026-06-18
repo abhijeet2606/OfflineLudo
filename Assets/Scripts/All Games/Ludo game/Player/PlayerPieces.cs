@@ -25,6 +25,12 @@ public class PlayerPieces : MonoBehaviour
     
     void OnMouseDown()
     {
+        // Immediately return if piece is already completed
+        if (isCompleted)
+        {
+            return;
+        }
+        
         // Only allow interaction if it's the player's turn and they can move
         if (!GameManager.gm.canPlayerMove)
         {
@@ -53,8 +59,14 @@ public class PlayerPieces : MonoBehaviour
             
         int diceNumber = GameManager.gm.numberOfStepsToMove;
         
+        // Check if piece is already completed - if yes, do nothing
+        if (isCompleted)
+        {
+            return;
+        }
+        
         // Case 1: Piece is not ready and a 6 was rolled
-        if (!isReady && !isCompleted && diceNumber == 6)
+        if (!isReady && diceNumber == 6)
         {
             // Get the appropriate path for this piece
             PathPoint[] path = null;
@@ -77,7 +89,7 @@ public class PlayerPieces : MonoBehaviour
             // No need to restore scaling here as we're not normalizing in OnMouseDown anymore
         }
         // Case 2: Piece is ready and can move
-        else if (isReady && !isCompleted)
+        else if (isReady)
         {
             // Get the appropriate path for this piece
             PathPoint[] path = null;
@@ -210,11 +222,19 @@ public class PlayerPieces : MonoBehaviour
 
     public void makePlayerReadyToMove(PathPoint[] pathPointToMoveOn)
     {
+        if (isCompleted)
+        {
+            return;
+        }
         StartCoroutine(makePlayerReadyToMoveAnimated(pathPointToMoveOn));
     }
 
     IEnumerator makePlayerReadyToMoveAnimated(PathPoint[] pathPointToMoveOn)
     {
+        if (isCompleted)
+        {
+            yield break;
+        }
         isReady = true;
         Vector3 target = pathPointToMoveOn[0].transform.position;
         yield return StartCoroutine(MoveToPosition(transform, target, GameManager.gm.piecesOutDuration));
@@ -267,11 +287,6 @@ public class PlayerPieces : MonoBehaviour
             {
                 transform.position = currentPathPoint.transform.position;
             }
-            GameManager.gm.numberOfStepsToMove = 0;
-            GameManager.gm.canPlayerMove = true;
-            GameManager.gm.selfDice = false;
-            GameManager.gm.transferDice = true;
-            GameManager.gm.rollingDiceManager();
             if (movePlayerPice != null)
             {
                 StopCoroutine(movePlayerPice);
@@ -333,7 +348,28 @@ public class PlayerPieces : MonoBehaviour
             if (numberOfStepToAlreadyMoved == pathPointToMoveOn.Length)
             {
                 isCompleted = true;
+                isReady = false;
+                
+                // Disable both Collider2D and Collider
+                Collider2D collider2D = GetComponent<Collider2D>();
+                if (collider2D != null)
+                {
+                    collider2D.enabled = false;
+                }
+                Collider collider3D = GetComponent<Collider>();
+                if (collider3D != null)
+                {
+                    collider3D.enabled = false;
+                }
+                
                 Debug.Log("Piece reached home in PlayerPieces.cs: " + this.name);
+                
+                // Track Reach Home Mission
+                if (MissionProgressManager.Instance != null)
+                {
+                    MissionProgressManager.Instance.OnPawnReachedHome();
+                }
+
                 // Play home audio clip when piece reaches final position
                 GameManager.gm.homeAudioClip.Play();
                 

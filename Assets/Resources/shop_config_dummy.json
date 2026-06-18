@@ -1,0 +1,44 @@
+{
+  "coinPacks": [
+    {
+      "productId": "coins_small",
+      "coins": 500,
+      "bonus": 50,
+      "price": "₹95.00",
+      "sortOrder": 1,
+      "isPopular": false,
+      "discount": "",
+      "backgroundImageName": "ShopBackground_Basic"
+    },
+    {
+      "productId": "coins_medium",
+      "coins": 1200,
+      "bonus": 200,
+      "price": "₹190.00", 
+      "sortOrder": 2,
+      "isPopular": true,
+      "discount": "",
+      "backgroundImageName": "ShopBackground_Popular"
+    },
+    {
+      "productId": "coins_large",
+      "coins": 3000,
+      "bonus": 600,
+      "price": "₹475.00",
+      "sortOrder": 3,
+      "isPopular": false,
+      "discount": "BEST VALUE",
+      "backgroundImageName": "ShopBackground_Mega"
+    },
+    {
+      "productId": "coins_xl",
+      "coins": 7000,
+      "bonus": 1500,
+      "price": "₹950.00",
+      "sortOrder": 4,
+      "isPopular": false,
+      "discount": "MOST REWARDED",
+      "backgroundImageName": "ShopBackground_Ultimate"
+    }
+  ]
+}

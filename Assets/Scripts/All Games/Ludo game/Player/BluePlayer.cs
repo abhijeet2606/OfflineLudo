@@ -13,6 +13,10 @@ public class BluePlayer : PlayerPieces
 
     private void OnMouseDown()
     {
+        if (isCompleted)
+        {
+            return;
+        }
         if (GameManager.gm.RollingDice != null && GameManager.gm.canPlayerMove)
         {
             if (!isReady)
@@ -27,6 +31,10 @@ public class BluePlayer : PlayerPieces
             }
             if (GameManager.gm.RollingDice == blueRollingDice && isReady)
             {
+                if (!isPathPointAbleableToMove(GameManager.gm.numberOfStepsToMove, numberOfStepToAlreadyMoved, pathMain.bluePath))
+                {
+                    return;
+                }
                 GameManager.gm.canPlayerMove = false;
                 moveSteps(pathMain.bluePath);
                 if (GameManager.gm.ludoOnline.multiplayerMode)
@@ -40,6 +48,10 @@ public class BluePlayer : PlayerPieces
 
     public void selfClick()
     {
+        if (isCompleted)
+        {
+            return;
+        }
         if (GameManager.gm.RollingDice != null && GameManager.gm.canPlayerMove)
         {
             if (!isReady)
@@ -54,6 +66,10 @@ public class BluePlayer : PlayerPieces
             }
             if (GameManager.gm.RollingDice == blueRollingDice && isReady)
             {
+                if (!isPathPointAbleableToMove(GameManager.gm.numberOfStepsToMove, numberOfStepToAlreadyMoved, pathMain.bluePath))
+                {
+                    return;
+                }
                 GameManager.gm.canPlayerMove = false;
                 moveSteps(pathMain.bluePath);
                 if (GameManager.gm.ludoOnline.multiplayerMode)

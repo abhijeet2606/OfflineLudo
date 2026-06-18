@@ -158,6 +158,11 @@ public class RollingDice : MonoBehaviour
                 if (numberGot == 5)
                 {
                     GameManager.gm.totalSix++;
+                    // Track Roll Six Mission
+                    if (MissionProgressManager.Instance != null)
+                    {
+                        MissionProgressManager.Instance.OnRollSix();
+                    }
                 }
                 else
                 {
@@ -247,6 +252,7 @@ public class RollingDice : MonoBehaviour
         // New logic to handle automatic moves or manual selection
         if (numberOfSteps == 6 && outPieces == 0 && GameManager.gm.canPlayerMove && (!GameManager.gm.practiceMode || GameManager.gm.currentPlayerIndex != 2))
         {
+            GameManager.gm.canPlayerMove = false;
             makePlayerReadyToMove(0);
         }
         else if (numberOfSteps == 6 && outPieces > 0 && outPieces < 4)
@@ -714,6 +720,20 @@ public class RollingDice : MonoBehaviour
             if (pieceToMove.numberOfStepToAlreadyMoved == pathPointToMoveOn.Length)
             {
                 pieceToMove.isCompleted = true;
+                pieceToMove.isReady = false;
+                
+                // Disable both Collider2D and Collider
+                Collider2D collider2D = pieceToMove.GetComponent<Collider2D>();
+                if (collider2D != null)
+                {
+                    collider2D.enabled = false;
+                }
+                Collider collider3D = pieceToMove.GetComponent<Collider>();
+                if (collider3D != null)
+                {
+                    collider3D.enabled = false;
+                }
+                
                 Debug.Log("Piece reached home and is now completed: " + pieceToMove.name);
                 // Play home audio clip when piece reaches final position
                 GameManager.gm.homeAudioClip.Play();
@@ -841,6 +861,15 @@ public class RollingDice : MonoBehaviour
         LudoGame.UIManager uiManager = FindObjectOfType<LudoGame.UIManager>();
         if (uiManager != null)
         {
+            // If in practice mode and game is NOT over, deduct trophies as it's considered a loss
+            if (GameManager.gm != null && GameManager.gm.practiceMode && !GameManager.gm.isGameOver)
+            {
+                // Random trophy deduction between 2-5
+                int trophyDeduction = -UnityEngine.Random.Range(2, 6);
+                ProgressDataManager.Instance.AddTrophies(trophyDeduction);
+                Debug.Log($"[RollingDice] Quitting practice mode game in progress. Deducting {Mathf.Abs(trophyDeduction)} trophies.");
+            }
+
             // Reset all game pieces and state before returning to main menu
             ResetAllGamePieces();
             ResetGameState();
@@ -856,6 +885,18 @@ public class RollingDice : MonoBehaviour
     /// </summary>
     public void OnReplayButtonPressed()
     {
+        // If in practice mode, we might want to re-bet
+        if (GameManager.gm.practiceMode)
+        {
+            LudoGame.UIManager uiManager = FindObjectOfType<LudoGame.UIManager>();
+            if (uiManager != null)
+            {
+                OnBackButtonPressed(); // Reset and go to menu
+                uiManager.OpenPracticeModeBetSelection(); // Show bet selection again
+                return;
+            }
+        }
+
         // Reset all game pieces and state
         ResetAllGamePieces();
         ResetGameState();
@@ -931,6 +972,18 @@ public class RollingDice : MonoBehaviour
             
             // Reset piece scale to normal size
             piece.transform.localScale = Vector3.one;
+            
+            // Re-enable both Collider2D and Collider
+            Collider2D collider2D = piece.GetComponent<Collider2D>();
+            if (collider2D != null)
+            {
+                collider2D.enabled = true;
+            }
+            Collider collider3D = piece.GetComponent<Collider>();
+            if (collider3D != null)
+            {
+                collider3D.enabled = true;
+            }
             
             bool positionSet = false;
             
