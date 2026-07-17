@@ -12,6 +12,7 @@ public class MissionItemUI : MonoBehaviour
     public Text RewardAmount;
     public GameObject Checkmark;
     public Button ClaimButton;
+    public Button SkipAdButton;
 
     private string currentDescription;
     private int currentProgress;
@@ -22,6 +23,30 @@ public class MissionItemUI : MonoBehaviour
     private bool isMissionClaimed;
 
     public Action OnClaimRequested;
+    public Action OnSkipAdRequested;
+
+    private void Awake()
+    {
+        EnsureSkipAdButtonWired();
+    }
+
+    // The "ADS"/Skip button is only an icon + label in the prefab with no Button
+    // component attached, so we find it by name and add one at runtime if needed.
+    private void EnsureSkipAdButtonWired()
+    {
+        if (SkipAdButton != null) return;
+
+        Transform adsTransform = transform.Find("ADS");
+        if (adsTransform == null) return;
+
+        SkipAdButton = adsTransform.GetComponent<Button>();
+        if (SkipAdButton == null)
+        {
+            SkipAdButton = adsTransform.gameObject.AddComponent<Button>();
+            Image targetImage = adsTransform.GetComponentInChildren<Image>();
+            if (targetImage != null) SkipAdButton.targetGraphic = targetImage;
+        }
+    }
 
     public void SetData(string description, int current, int target, int reward, bool claimed, Sprite rewardIcon = null)
     {
@@ -93,13 +118,30 @@ public class MissionItemUI : MonoBehaviour
 
         // If the whole task item has a button component, use it as a claim button too.
         Button parentButton = GetComponent<Button>();
-        if(parentButton != null) 
+        if(parentButton != null)
         {
             parentButton.interactable = !isMissionClaimed;
             parentButton.onClick.RemoveAllListeners();
             if (!isMissionClaimed)
             {
                 parentButton.onClick.AddListener(() => InvokeClaim());
+            }
+        }
+
+        // Skip-with-ad button: only useful while the task is still in progress.
+        // Once progress has reached the target (or it's already claimed) there's
+        // nothing left to skip, so we disable clicks but keep it visible rather
+        // than hiding it (avoids the layout jumping around).
+        EnsureSkipAdButtonWired();
+        if (SkipAdButton != null)
+        {
+            bool showSkip = !isMissionClaimed && !isMissionComplete;
+            SkipAdButton.interactable = showSkip;
+
+            SkipAdButton.onClick.RemoveAllListeners();
+            if (showSkip)
+            {
+                SkipAdButton.onClick.AddListener(() => OnSkipAdRequested?.Invoke());
             }
         }
     }

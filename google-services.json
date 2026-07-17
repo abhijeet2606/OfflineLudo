@@ -1,0 +1,163 @@
+{
+  "project_info": {
+    "project_number": "83249608691",
+    "firebase_url": "https://gaming-across-default-rtdb.firebaseio.com",
+    "project_id": "gaming-across",
+    "storage_bucket": "gaming-across.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:83249608691:android:4e8143749f9d279d2cc486",
+        "android_client_info": {
+          "package_name": "com.nhs.andarbahar"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJ-Ta9uMOh6zgQ-kRiTOFCNcLNign0vQY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:83249608691:android:4920f31be63eddc52cc486",
+        "android_client_info": {
+          "package_name": "com.nhs.bellybus"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJ-Ta9uMOh6zgQ-kRiTOFCNcLNign0vQY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:83249608691:android:37ae9930104c14bb2cc486",
+        "android_client_info": {
+          "package_name": "com.nhs.funroulette"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJ-Ta9uMOh6zgQ-kRiTOFCNcLNign0vQY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:83249608691:android:eb5dbc397a717ec12cc486",
+        "android_client_info": {
+          "package_name": "com.nhs.merge2048"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJ-Ta9uMOh6zgQ-kRiTOFCNcLNign0vQY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:83249608691:android:5d6152c60281de372cc486",
+        "android_client_info": {
+          "package_name": "com.nhs.offlineludo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJ-Ta9uMOh6zgQ-kRiTOFCNcLNign0vQY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:83249608691:android:8e19709f8ac531562cc486",
+        "android_client_info": {
+          "package_name": "com.nhs.offlineludopro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJ-Ta9uMOh6zgQ-kRiTOFCNcLNign0vQY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:83249608691:android:cb866c77892c3d892cc486",
+        "android_client_info": {
+          "package_name": "com.nhs.sudokucircuit"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJ-Ta9uMOh6zgQ-kRiTOFCNcLNign0vQY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:83249608691:android:a31c13e81a9379452cc486",
+        "android_client_info": {
+          "package_name": "com.nhs.sudokucircuitpro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJ-Ta9uMOh6zgQ-kRiTOFCNcLNign0vQY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

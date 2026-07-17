@@ -257,6 +257,23 @@ public class MissionProgressManager : MonoBehaviour
         return FetchProgressFromPrefs(challenge);
     }
 
+    public void CompleteChallengeProgress(ChallengeDTO challenge)
+    {
+        if (challenge == null) return;
+
+        SetChallengeProgress(challenge.challengeId, challenge.target);
+
+        var allActive = activeDailyMissions.Concat(activeWeeklyMissions).Concat(activeMonthlyMissions);
+        var active = allActive.FirstOrDefault(m => m.challengeId == challenge.challengeId);
+        if (active != null)
+        {
+            active.currentProgress = active.target;
+        }
+
+        PlayerPrefs.Save();
+        OnAnyProgressChanged?.Invoke();
+    }
+
     public void ResetProgressForChallenge(ChallengeDTO challenge)
     {
         if (challenge == null) return;

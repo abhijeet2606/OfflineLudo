@@ -43,6 +43,28 @@ public class MissionUIManager : MonoBehaviour
     public Text DailyAllCompletedText;
     public string DailyAllCompletedMessageText = "All tasks have been completed. Come back tomorrow for more tasks.";
 
+    // Same physical card GameObject is reused for whichever tab (Daily/Weekly/Monthly)
+    // is currently open - only its text/progress bar/reward values change to match
+    // the active tab's totals, so there is a single shared reference here.
+    [Header("Period Bonus (awarded once all tasks for the active tab are claimed)")]
+    public MissionItemUI DailyBonusItem;
+    public string DailyBonusTitle = "Task Completed";
+    public int DailyBonusRewardCoins = 500;
+    public string WeeklyBonusTitle = "Task Completed";
+    public int WeeklyBonusRewardCoins = 1500;
+    public string MonthlyBonusTitle = "Task Completed";
+    public int MonthlyBonusRewardCoins = 2500;
+
+    // The Daily panel's task list takes up more vertical space (roadmap + 3 tasks)
+    // than Weekly/Monthly, so the shared bonus card needs a different Y position
+    // per tab to sit right below the last task card instead of overlapping it.
+    public float DailyBonusPositionY = -520f;
+    public float WeeklyMonthlyBonusPositionY = -415f;
+
+    private const string DailyBonusClaimedPrefix = "DailyBonusClaimed_";
+    private const string WeeklyBonusClaimedKey = "WeeklyBonusClaimed";
+    private const string MonthlyBonusClaimedKey = "MonthlyBonusClaimed";
+
     private const string MissionsCacheKey = "MissionsDataCache";
     private const string LastFetchTimeKey = "MissionsLastFetchTime";
     private const string MissionsCacheFileName = "missions_cache.json";
@@ -62,6 +84,16 @@ public class MissionUIManager : MonoBehaviour
 
     public static event Action OnMissionsCacheUpdated;
 
+    // The scene has two independent MissionUIManager instances (the Play Now mini
+    // panel and the full-screen Mission popup). Each keeps its own copy of the
+    // mission queues, so claiming/skipping in one only reaches the other while
+    // it's actively enabled and subscribed to OnAnyProgressChanged. If a panel is
+    // hidden (SetActive(false)) when the other one claims a reward, it misses that
+    // event entirely and shows stale data once it's shown again. We track whether
+    // Start() has already run once so OnEnable can force a resync from the shared
+    // PlayerPrefs progress/claim state every time this panel becomes visible again.
+    private bool hasStarted = false;
+
     private void OnEnable()
     {
         if (MissionProgressManager.Instance != null)
@@ -69,6 +101,11 @@ public class MissionUIManager : MonoBehaviour
             MissionProgressManager.Instance.OnAnyProgressChanged += HandleAnyMissionProgressChanged;
         }
         OnMissionsCacheUpdated += HandleMissionsCacheUpdated;
+
+        if (hasStarted)
+        {
+            RefreshAllPanels();
+        }
     }
 
     private void OnDisable()
@@ -121,8 +158,10 @@ public class MissionUIManager : MonoBehaviour
             SelectDailyDay(GetDailyActiveDay(), true);
         else
             RefreshAllPanels();
-        
+
         ShowDailyTab();
+
+        hasStarted = true;
     }
 
     private void CheckAndPerformMissionResets()
@@ -226,6 +265,12 @@ public class MissionUIManager : MonoBehaviour
             }
         }
 
+        for (int day = 1; day <= 7; day++)
+        {
+            PlayerPrefs.DeleteKey(DailyBonusClaimedPrefix + day);
+        }
+        PlayerPrefs.DeleteKey(WeeklyBonusClaimedKey);
+
         if (MissionProgressManager.Instance != null)
         {
             MissionProgressManager.Instance.ResetState();
@@ -252,6 +297,8 @@ public class MissionUIManager : MonoBehaviour
                 }
             }
         }
+
+        PlayerPrefs.DeleteKey(MonthlyBonusClaimedKey);
 
         if (MissionProgressManager.Instance != null)
         {
@@ -603,6 +650,9 @@ public class MissionUIManager : MonoBehaviour
         return dow;
     }
 
+    // A day only counts as complete once every one of its tasks has been claimed
+    // AND the day's bonus reward has also been claimed. This is what gates
+    // auto-advancing the roadmap to the next day and marking it "done" visually.
     private bool IsDailyDayComplete(int dayNumber)
     {
         if (dailyDays == null) return false;
@@ -614,7 +664,26 @@ public class MissionUIManager : MonoBehaviour
             if (ch == null) return false;
             if (!IsMissionComplete(ch)) return false;
         }
-        return true;
+        return IsDailyBonusClaimed(dayNumber);
+    }
+
+    private bool AreAllDailyTasksClaimed(int dayNumber)
+    {
+        if (dailyDays == null) return false;
+        var dayDto = dailyDays.FirstOrDefault(d => d != null && d.day == dayNumber);
+        if (dayDto == null || dayDto.challenges == null || dayDto.challenges.Length == 0) return false;
+        return dayDto.challenges.All(ch => ch != null && IsMissionComplete(ch));
+    }
+
+    private bool IsDailyBonusClaimed(int dayNumber)
+    {
+        return PlayerPrefs.HasKey(DailyBonusClaimedPrefix + dayNumber);
+    }
+
+    private void MarkDailyBonusClaimed(int dayNumber)
+    {
+        PlayerPrefs.SetInt(DailyBonusClaimedPrefix + dayNumber, 1);
+        PlayerPrefs.Save();
     }
 
     private void RecomputeDailyRoadmap()
@@ -833,6 +902,179 @@ public class MissionUIManager : MonoBehaviour
         RefreshPanel(DailyTaskContainer, dailyQueue, !showDailyDone);
         RefreshPanel(WeeklyTaskContainer, weeklyQueue, !showWeeklyDone);
         RefreshPanel(MonthlyTaskContainer, monthlyQueue, !showMonthlyDone);
+
+        // The bonus card is a single shared GameObject - only whichever tab is
+        // currently open drives its text/progress/reward values.
+        if (isWeeklyTab) RefreshWeeklyBonusCard(showWeeklyDone);
+        else if (isMonthlyTab) RefreshMonthlyBonusCard(showMonthlyDone);
+        else RefreshDailyBonusCard(showDailyDone);
+    }
+
+    // Shows progress toward claiming every task for the selected day (e.g. "2/3")
+    // and, once all of them are claimed, lets the player claim an extra bonus
+    // reward. Claiming the bonus is what actually advances the roadmap to the
+    // next day - claiming the last individual task alone does not.
+    private void RefreshDailyBonusCard(bool hideForAllCompletedMessage)
+    {
+        if (DailyBonusItem == null) return;
+
+        SetBonusItemPositionY(DailyBonusPositionY);
+
+        var dayDto = dailyDays != null ? dailyDays.FirstOrDefault(d => d != null && d.day == selectedDailyDay) : null;
+        if (hideForAllCompletedMessage || dayDto == null || dayDto.challenges == null || dayDto.challenges.Length == 0)
+        {
+            DailyBonusItem.gameObject.SetActive(false);
+            return;
+        }
+
+        int total = dayDto.challenges.Length;
+        int completed = dayDto.challenges.Count(ch => ch != null && IsMissionComplete(ch));
+        bool bonusClaimed = IsDailyBonusClaimed(selectedDailyDay);
+
+        DailyBonusItem.gameObject.SetActive(true);
+        DailyBonusItem.SetData(DailyBonusTitle, completed, total, DailyBonusRewardCoins, bonusClaimed);
+
+        int dayForClaim = selectedDailyDay;
+        DailyBonusItem.OnClaimRequested = bonusClaimed ? null : () => OnDailyBonusClaimed(dayForClaim);
+    }
+
+    private void OnDailyBonusClaimed(int day)
+    {
+        if (!AreAllDailyTasksClaimed(day))
+        {
+            Debug.Log($"[Mission] Daily bonus for day {day} isn't claimable yet - not all tasks are claimed.");
+            return;
+        }
+
+        if (IsDailyBonusClaimed(day))
+        {
+            Debug.Log($"[Mission] Daily bonus for day {day} was already claimed.");
+            return;
+        }
+
+        Debug.Log($"[Mission] Claiming daily bonus for day {day}: +{DailyBonusRewardCoins} coins.");
+        MarkDailyBonusClaimed(day);
+        AwardBonusCoins(DailyBonusRewardCoins);
+
+        // The day now counts as fully complete, so advance the roadmap.
+        SelectDailyDay(GetDailyActiveDay(), true);
+    }
+
+    private bool IsWeeklyBonusClaimed() => PlayerPrefs.HasKey(WeeklyBonusClaimedKey);
+    private bool IsMonthlyBonusClaimed() => PlayerPrefs.HasKey(MonthlyBonusClaimedKey);
+
+    private void RefreshWeeklyBonusCard(bool hideForAllCompletedMessage)
+    {
+        if (DailyBonusItem == null) return;
+
+        SetBonusItemPositionY(WeeklyMonthlyBonusPositionY);
+
+        if (hideForAllCompletedMessage || weeklyQueue == null || weeklyQueue.Count == 0)
+        {
+            DailyBonusItem.gameObject.SetActive(false);
+            return;
+        }
+
+        int total = weeklyQueue.Count;
+        int completed = weeklyQueue.Count(c => IsMissionComplete(c));
+        bool bonusClaimed = IsWeeklyBonusClaimed();
+
+        DailyBonusItem.gameObject.SetActive(true);
+        DailyBonusItem.SetData(WeeklyBonusTitle, completed, total, WeeklyBonusRewardCoins, bonusClaimed);
+        DailyBonusItem.OnClaimRequested = bonusClaimed ? null : () => OnWeeklyBonusClaimed();
+    }
+
+    private void RefreshMonthlyBonusCard(bool hideForAllCompletedMessage)
+    {
+        if (DailyBonusItem == null) return;
+
+        SetBonusItemPositionY(WeeklyMonthlyBonusPositionY);
+
+        if (hideForAllCompletedMessage || monthlyQueue == null || monthlyQueue.Count == 0)
+        {
+            DailyBonusItem.gameObject.SetActive(false);
+            return;
+        }
+
+        int total = monthlyQueue.Count;
+        int completed = monthlyQueue.Count(c => IsMissionComplete(c));
+        bool bonusClaimed = IsMonthlyBonusClaimed();
+
+        DailyBonusItem.gameObject.SetActive(true);
+        DailyBonusItem.SetData(MonthlyBonusTitle, completed, total, MonthlyBonusRewardCoins, bonusClaimed);
+        DailyBonusItem.OnClaimRequested = bonusClaimed ? null : () => OnMonthlyBonusClaimed();
+    }
+
+    private void OnWeeklyBonusClaimed()
+    {
+        if (weeklyQueue == null || weeklyQueue.Count == 0 || weeklyQueue.Any(c => !IsMissionComplete(c)))
+        {
+            Debug.Log("[Mission] Weekly bonus isn't claimable yet - not all weekly tasks are claimed.");
+            return;
+        }
+
+        if (IsWeeklyBonusClaimed())
+        {
+            Debug.Log("[Mission] Weekly bonus was already claimed.");
+            return;
+        }
+
+        Debug.Log($"[Mission] Claiming weekly bonus: +{WeeklyBonusRewardCoins} coins.");
+        PlayerPrefs.SetInt(WeeklyBonusClaimedKey, 1);
+        PlayerPrefs.Save();
+        AwardBonusCoins(WeeklyBonusRewardCoins);
+        RefreshAllPanels();
+    }
+
+    private void OnMonthlyBonusClaimed()
+    {
+        if (monthlyQueue == null || monthlyQueue.Count == 0 || monthlyQueue.Any(c => !IsMissionComplete(c)))
+        {
+            Debug.Log("[Mission] Monthly bonus isn't claimable yet - not all monthly tasks are claimed.");
+            return;
+        }
+
+        if (IsMonthlyBonusClaimed())
+        {
+            Debug.Log("[Mission] Monthly bonus was already claimed.");
+            return;
+        }
+
+        Debug.Log($"[Mission] Claiming monthly bonus: +{MonthlyBonusRewardCoins} coins.");
+        PlayerPrefs.SetInt(MonthlyBonusClaimedKey, 1);
+        PlayerPrefs.Save();
+        AwardBonusCoins(MonthlyBonusRewardCoins);
+        RefreshAllPanels();
+    }
+
+    private void AwardBonusCoins(int amount)
+    {
+        if (ProgressDataManager.Instance != null)
+        {
+            ProgressDataManager.Instance.AddCoins(amount);
+        }
+        else
+        {
+            ProgressDataManager.EnsureInstance().AddCoins(amount);
+        }
+
+        var uiManager = FindObjectOfType<LudoGame.UIManager>();
+        if (uiManager != null)
+        {
+            uiManager.UpdateCurrencyUI();
+        }
+    }
+
+    private void SetBonusItemPositionY(float y)
+    {
+        if (DailyBonusItem == null) return;
+
+        RectTransform rectTransform = DailyBonusItem.transform as RectTransform;
+        if (rectTransform == null) return;
+
+        Vector2 anchoredPosition = rectTransform.anchoredPosition;
+        anchoredPosition.y = y;
+        rectTransform.anchoredPosition = anchoredPosition;
     }
 
     private List<ChallengeDTO> GetVisibleMissions(List<ChallengeDTO> queue)
@@ -911,9 +1153,34 @@ public class MissionUIManager : MonoBehaviour
             
             // Link the claim requested delegate to our manager logic
             // Use a local variable to capture the specific challenge for this UI item
-            var currentChallenge = challenge; 
+            var currentChallenge = challenge;
             missionItem.OnClaimRequested = claimedMission ? null : () => OnMissionClaimed(currentChallenge, container, queue);
+            missionItem.OnSkipAdRequested = claimedMission ? null : () => OnSkipTaskWithAd(currentChallenge);
         }
+    }
+
+    private void OnSkipTaskWithAd(ChallengeDTO challenge)
+    {
+        if (challenge == null || MissionProgressManager.Instance == null) return;
+
+        if (GoogleAdsManager.Instance == null)
+        {
+            Debug.LogWarning("[Mission] GoogleAdsManager not found; cannot show rewarded ad to skip task.");
+            return;
+        }
+
+        GoogleAdsManager.Instance.ShowRewardedAd(success =>
+        {
+            if (!success)
+            {
+                Debug.Log($"[Mission] Rewarded ad not completed; task '{challenge.title}' was not skipped.");
+                return;
+            }
+
+            Debug.Log($"[Mission] Rewarded ad completed. Marking task '{challenge.title}' progress as complete.");
+            MissionProgressManager.Instance.CompleteChallengeProgress(challenge);
+            RefreshAllPanels();
+        }, false);
     }
 
     private bool ShouldShowDailyAllCompletedMessage()
@@ -1001,7 +1268,10 @@ public class MissionUIManager : MonoBehaviour
             StartCoroutine(FetchAndRefreshMissions());
         }
 
-        // Check if the current day is now complete. If so, auto-advance to the next day.
+        // Claiming the last individual task does NOT advance the day by itself -
+        // IsDailyDayComplete now also requires the daily bonus to be claimed, so
+        // this just refreshes the view and lets RefreshDailyBonusCard() show the
+        // bonus as claimable. The actual day advance happens in OnDailyBonusClaimed.
         if (IsDailyDayComplete(selectedDailyDay))
         {
             Debug.Log($"[Mission] Day {selectedDailyDay} is now complete. Auto-advancing to the next day.");
@@ -1009,7 +1279,6 @@ public class MissionUIManager : MonoBehaviour
         }
         else
         {
-            // If the day is not yet complete, just refresh the current view.
             RefreshAllPanels();
         }
     }
