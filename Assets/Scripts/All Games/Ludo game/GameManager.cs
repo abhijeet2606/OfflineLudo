@@ -289,108 +289,28 @@ public class GameManager : MonoBehaviour
 
         int diceValue = numberOfStepsToMove;
         PlayerPieces[] aiPieces = greenPlayerPieces;
-        PathPoint[] aiPath = manageRollingDice[currentPlayerIndex].pathMain.greenPath;
+        PathMain aiPathMain = manageRollingDice[currentPlayerIndex].pathMain;
+        PathPoint[] aiPath = aiPathMain.greenPath;
 
-        // Step 2: Find best move automatically
-        PlayerPieces pieceToMove = null;
+        // Step 2: Ask the shared bot AI for the best move given the current board state.
+        // Priority order (see LudoBotAI.DecideMove): escape a threatened piece > capture
+        // an opponent > secure a piece on a safe square > bring a new piece out on a 6 >
+        // otherwise advance whichever movable piece has made the most progress.
+        LudoBotAI.BotMoveDecision decision = LudoBotAI.DecideMove(this, aiPathMain, aiPieces, aiPath, diceValue);
 
-        // Priority 1: Move piece out of base on 6
-        if (diceValue == 6 && greenOutPlayer < 4)
+        if (decision.ReleaseBaseIndex >= 0)
         {
-            for (int i = 0; i < aiPieces.Length; i++)
-            {
-                if (!aiPieces[i].isReady && !aiPieces[i].isCompleted)
-                {
-                    manageRollingDice[currentPlayerIndex].makePlayerReadyToMove(i);
-                    yield return new WaitForSeconds(0.5f);
-                    break;
-                }
-            }
+            manageRollingDice[currentPlayerIndex].makePlayerReadyToMove(decision.ReleaseBaseIndex);
+            yield return new WaitForSeconds(0.5f);
+        }
+        else if (decision.PieceToMove != null)
+        {
+            yield return StartCoroutine(AutomatedMovePiece(decision.PieceToMove, aiPath, diceValue));
         }
         else
         {
-            // Priority 2: Find movable pieces
-            List<PlayerPieces> movablePieces = new List<PlayerPieces>();
-            foreach (var piece in aiPieces)
-            {
-                if (piece.isReady && !piece.isCompleted && 
-                    isPathPointAbleToMove(diceValue, piece.numberOfStepToAlreadyMoved, aiPath))
-                {
-                    movablePieces.Add(piece);
-                }
-            }
-
-            if (movablePieces.Count > 0)
-            {
-                // Priority 3: Try to capture opponent piece
-                PlayerPieces capturePiece = null;
-                foreach (var piece in movablePieces)
-                {
-                    int newPositionIndex = piece.numberOfStepToAlreadyMoved + diceValue - 1;
-                    if (newPositionIndex < aiPath.Length)
-                    {
-                        PathPoint destinationPoint = aiPath[newPositionIndex];
-                        if (IsOpponentPieceAt(destinationPoint, "Green"))
-                        {
-                            capturePiece = piece;
-                            break;
-                        }
-                    }
-                }
-
-                if (capturePiece != null)
-                {
-                    pieceToMove = capturePiece;
-                }
-                else
-                {
-                    // Priority 4: Move furthest piece
-                    movablePieces.Sort((a, b) => b.numberOfStepToAlreadyMoved.CompareTo(a.numberOfStepToAlreadyMoved));
-                    pieceToMove = movablePieces[0];
-                }
-
-                // Move the selected piece automatically
-                yield return StartCoroutine(AutomatedMovePiece(pieceToMove, aiPath, diceValue));
-            }
-            else
-            {
-                // No moves available for existing pieces
-                // Try to take out a new piece if we have any in the base
-                bool foundNewPiece = false;
-                for (int i = 0; i < aiPieces.Length; i++)
-                {
-                    if (!aiPieces[i].isReady && !aiPieces[i].isCompleted)
-                    {
-                        // Found a piece in the base, try to move it next turn
-                        foundNewPiece = true;
-                        break;
-                    }
-                }
-                
-                if (!foundNewPiece)
-                {
-                    // All pieces are either on the board or completed
-                    // Check if all pieces are completed
-                    bool allCompleted = true;
-                    foreach (var piece in aiPieces)
-                    {
-                        if (!piece.isCompleted)
-                        {
-                            allCompleted = false;
-                            break;
-                        }
-                    }
-                    
-                    if (allCompleted)
-                    {
-                        // All pieces are completed, nothing to do
-                        Debug.Log("All pieces completed for this player");
-                    }
-                }
-                
-                // No moves available, transfer turn
-                yield return new WaitForSeconds(0.5f);
-            }
+            // No legal moves this turn - just wait briefly before transferring.
+            yield return new WaitForSeconds(0.5f);
         }
 
         // Now, check the final state set by the RollingDice script.
@@ -587,15 +507,6 @@ public class GameManager : MonoBehaviour
             piece.moveSteps(path);
             yield return new WaitForSeconds(1.0f);
         }
-    }
-
-    private bool IsOpponentPieceAt(PathPoint pathPoint, string ownColor)
-    {
-        if (pathPoint.playerPiecesList.Count == 1)
-        {
-            return !pathPoint.playerPiecesList[0].name.Contains(ownColor) && !pathPoint.IsSafeZone();
-        }
-        return false;
     }
 
     public bool isPathPointAbleToMove(int numberOfStepToMove, int numberOfStepToAlreadyMove, PathPoint[] pathPointToMove)

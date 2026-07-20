@@ -104,7 +104,11 @@ public class MissionUIManager : MonoBehaviour
 
         if (hasStarted)
         {
-            RefreshAllPanels();
+            // Re-read the cache file itself, not just re-render whatever is already
+            // sitting in memory - if mission data changed or got claimed elsewhere
+            // while this panel was hidden, RefreshAllPanels() alone would just
+            // redisplay the stale in-memory queues instead of picking up the change.
+            ReloadMissionsAndRefresh();
         }
     }
 
@@ -119,10 +123,17 @@ public class MissionUIManager : MonoBehaviour
 
     private void HandleMissionsCacheUpdated()
     {
+        ReloadMissionsAndRefresh();
+    }
+
+    private void ReloadMissionsAndRefresh()
+    {
         LoadMissionsFromCache();
 
         if (dailyDays != null && dailyDays.Length > 0)
             SelectDailyDay(GetDailyActiveDay(), true);
+        else
+            RefreshAllPanels();
     }
 
     private void HandleAnyMissionProgressChanged()

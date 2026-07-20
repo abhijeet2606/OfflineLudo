@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -16,6 +17,10 @@ public class RollingDice : MonoBehaviour
     public Coroutine movePlayerPieces;
     PlayerPieces outPlayerPiece;
     int maxNumber = 6;
+
+    // Consecutive rolls (while every piece of this colour is still in base) that did NOT
+    // come up six. Reset whenever a six is rolled or a piece leaves base; see RollBiasedDiceValue.
+    private int noSixStreak = 0;
     
     // UI Button references
     public Button backButton;
@@ -151,7 +156,7 @@ public class RollingDice : MonoBehaviour
                     }
                     else
                     {
-                        numberGot = Random.Range(0, maxNumber);
+                        numberGot = RollBiasedDiceValue(maxNumber);
                     }
                 }
                 
@@ -306,7 +311,48 @@ public class RollingDice : MonoBehaviour
         
         generateRandomNumber = null;
     }
-    
+
+    // Generates the dice face (0-based, i.e. face value - 1) with two fairness/excitement
+    // biases layered on top of a uniform roll, applied identically whether the current
+    // roller is the bot or the human player:
+    //  1. If every one of this colour's pieces is still in base, a six is guaranteed
+    //     within 6 consecutive rolls (never leaves a player stuck unable to start).
+    //  2. Otherwise, if there's a piece that could escape an immediate capture threat or
+    //     capture an opponent this turn, the exact number needed for that has a 50%
+    //     chance of coming up - the same "needed number" priority order the bot's own
+    //     move selection uses (see LudoBotAI.GetPreferredDiceValue).
+    private int RollBiasedDiceValue(int maxFaces)
+    {
+        var (myPieces, myPath) = GetCurrentPlayerDetails();
+        bool allPiecesInBase = myPieces != null && myPieces.Length > 0 &&
+            myPieces.All(p => p != null && !p.isReady && !p.isCompleted);
+
+        if (maxFaces >= 6 && allPiecesInBase)
+        {
+            if (noSixStreak >= 5)
+            {
+                noSixStreak = 0;
+                return 5; // face value 6
+            }
+        }
+        else
+        {
+            noSixStreak = 0; // rule only applies while every piece is in base
+        }
+
+        int neededValue = LudoBotAI.GetPreferredDiceValue(GameManager.gm, pathMain, myPieces, myPath);
+        int roll = (neededValue >= 1 && neededValue <= maxFaces && Random.value < 0.5f)
+            ? neededValue - 1
+            : Random.Range(0, maxFaces);
+
+        if (maxFaces >= 6 && allPiecesInBase)
+        {
+            noSixStreak = (roll == 5) ? 0 : noSixStreak + 1;
+        }
+
+        return roll;
+    }
+
     // Helper method to get a list of all pieces that can move with the current dice roll
     private List<PlayerPieces> GetMovablePieces()
     {
@@ -1110,7 +1156,8 @@ public class RollingDice : MonoBehaviour
         
         // Reset dice state
         GameManager.gm.totalSix = 0;
-        
+        noSixStreak = 0;
+
         // Reset dice roll and turn state
         GameManager.gm.canDiceRoll = true;
         GameManager.gm.selfDice = false;
