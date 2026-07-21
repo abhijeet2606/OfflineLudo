@@ -8,99 +8,123 @@ public class GoogleAdsManager : MonoBehaviour
     public static GoogleAdsManager Instance { get; private set; }
 
     [Header("General")]
-    public bool useAdMob = true;              // leave true for AdMob mediation
-    public bool useUnityFallbackBanner = true;    // optional: show Unity banner if AdMob banner repeatedly fails
     public bool useTestAds = true;
     public bool useAdaptiveBanner = true;
 
-    [Header("Android AdMob (keep as-is)")]
-    [SerializeField] private string androidAppId = "ca-app-pub-4650825417220512~6212839144";
-    [SerializeField] private string androidBannerId = "ca-app-pub-4650825417220512/9684142885";
-    [SerializeField] private string androidInterstitialId = "ca-app-pub-4650825417220512/3269508852";
-    [SerializeField] private string androidRewardedId = "ca-app-pub-4650825417220512/1684964448";
-    [SerializeField] private string androidLongRewardedId = "ca-app-pub-4650825417220512/8371061210";
+    [Header("Android AdMob Banners (Dual ID Rotation)")]
+    [SerializeField] private string androidBannerId1               = "ca-app-pub-4650825417220512/9684142885";
+    [SerializeField] private string androidBannerId2               = "ca-app-pub-4650825417220512/8810964121";
 
-    [Header("iOS AdMob (fill these later)")]
-    [SerializeField] private string iosAppId = "ca-app-pub-4650825417220512~6160008802";
-    [SerializeField] private string iosBannerId = "ca-app-pub-4650825417220512/3403635911";
-    [SerializeField] private string iosInterstitialId = "ca-app-pub-4650825417220512/9777472578";
-    [SerializeField] private string iosRewardedId = "ca-app-pub-4650825417220512/4183995429";
-    [SerializeField] private string iosLongRewardedId = "ca-app-pub-4650825417220512/9652531259";
+    [Header("Android Interstitial & Rewarded")]
+    [SerializeField] private string androidInterstitialId         = "ca-app-pub-4650825417220512/3269508852";
+    [SerializeField] private string androidInterstitialIdRewarded = "ca-app-pub-4650825417220512/1684964448";
+
+    [Header("Android Rewarded Placements")]
+    [Tooltip("Placement 1 (e.g. Spin Wheel)")]
+    [SerializeField] private string androidRewardedId1 = "ca-app-pub-4650825417220512/8371061210";
+    [Tooltip("Placement 2 (e.g. Daily Missions)")]
+    [SerializeField] private string androidRewardedId2 = "ca-app-pub-4650825417220512/6610739402";
+    [Tooltip("Placement 3 (e.g. Store / Free Coins)")]
+    [SerializeField] private string androidRewardedId3 = "ca-app-pub-4650825417220512/6610739402";
+
+    [Header("iOS AdMob Banners (Dual ID Rotation)")]
+    [SerializeField] private string iosBannerId1               = "ca-app-pub-4650825417220512/3403635911";
+    [SerializeField] private string iosBannerId2               = "ca-app-pub-4650825417220512/3403635911";
+
+    [Header("iOS Interstitial & Rewarded")]
+    [SerializeField] private string iosInterstitialId         = "ca-app-pub-4650825417220512/9777472578";
+    [SerializeField] private string iosInterstitialIdRewarded = "ca-app-pub-4650825417220512/1684964448";
+
+    [Header("iOS Rewarded Placements")]
+    [SerializeField] private string iosRewardedId1 = "ca-app-pub-4650825417220512/4183995429";
+    [SerializeField] private string iosRewardedId2 = "ca-app-pub-4650825417220512/9652531259";
+    [SerializeField] private string iosRewardedId3 = "ca-app-pub-4650825417220512/4183995429";
 
     [Header("Behaviour")]
-    [SerializeField] private float interstitialCooldown = 30f;
-    [SerializeField] private int maxBannerRetriesBeforeUnityFallback = 3;
+    private float interstitialCooldown = 30f;
+    [SerializeField] private float maxRetryDelaySeconds = 64f;
+    [Tooltip("Time in seconds before rotating between Banner ID 1 and Banner ID 2 for max fill & eCPM.")]
+    [SerializeField] private float bannerRotationIntervalSeconds = 45f;
 
-    // internals
-    private BannerView bannerView;
+    // Ad objects
+    private BannerView     bannerView;
     private InterstitialAd interstitialAd;
-    private RewardedAd rewardedAd;
+    private InterstitialAd interstitialAdRewarded; // Dedicated Interstitial for Rewarded Fallback
 
-    private bool isBannerVisible = false;
-    private bool isInterstitialLoaded = false;
-    private bool isRewardedLoaded = false;
-    private bool interstitialLoading = false;
-    private bool rewardedLoading = false;
+    // 3 Rewarded Ad instances (Placement 1, Placement 2, Placement 3)
+    private RewardedAd[] rewardedAds       = new RewardedAd[3];
+    private bool[]       isRewardedLoaded  = new bool[3];
+    private bool[]       rewardedLoading   = new bool[3];
+    private int[]        rewardedRetryCount = new int[3];
 
-    private float lastInterstitialTime = -9999f;
-    private int bannerRetryCount = 0;
+    private bool isBannerVisible                = false;
+    private bool isInterstitialLoaded           = false;
+    private bool interstitialLoading            = false;
+    private bool isInterstitialRewardedLoaded   = false;
+    private bool interstitialRewardedLoading    = false;
+    private bool interstitialIsRewardedFallback = false;
+    private bool earnedRewardThisShow           = false;
+    private bool skipRewardFlag                 = false;
 
-    private Action<bool> onRewardedCompleteCallback;
+    private float lastInterstitialTime          = -9999f;
+    private int   bannerRetryCount              = 0;
+    private int   interstitialRetryCount        = 0;
+    private int   interstitialRewardedRetryCount = 0;
 
-    // resolved IDs
-    private string activeAppId;
-    private string BANNER_ID;
+    // Dual Banner Rotation state
+    private int currentBannerIndex = 0; // 0 for Banner ID 1, 1 for Banner ID 2
+    private Coroutine bannerRotationCoroutine;
+
+    private Action<bool> pendingRewardCallback;
+
+    private string BANNER_ID_1;
+    private string BANNER_ID_2;
     private string INTERSTITIAL_ID;
-    private string REWARDED_ID;
-    private string LONG_REWARDED_ID;
+    private string INTERSTITIAL_ID_REWARDED;
+    private string[] REWARDED_IDS = new string[3];
 
     private void Awake()
     {
-        if (Instance != null && Instance != this)
-        {
-            Destroy(gameObject);
-            return;
-        }
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
         DontDestroyOnLoad(gameObject);
-
         ResolvePlatformIds();
     }
 
     private void ResolvePlatformIds()
     {
 #if UNITY_ANDROID
-        activeAppId = androidAppId;
-        BANNER_ID = useTestAds ? "ca-app-pub-3940256099942544/6300978111" : androidBannerId;
-        INTERSTITIAL_ID = useTestAds ? "ca-app-pub-3940256099942544/1033173712" : androidInterstitialId;
-        REWARDED_ID = useTestAds ? "ca-app-pub-3940256099942544/5224354917" : androidRewardedId;
-        LONG_REWARDED_ID = useTestAds ? "ca-app-pub-3940256099942544/5224354917" : androidLongRewardedId;
+        BANNER_ID_1              = useTestAds ? "ca-app-pub-3940256099942544/6300978111" : androidBannerId1;
+        BANNER_ID_2              = useTestAds ? "ca-app-pub-3940256099942544/6300978111" : (string.IsNullOrEmpty(androidBannerId2) ? androidBannerId1 : androidBannerId2);
+        INTERSTITIAL_ID          = useTestAds ? "ca-app-pub-3940256099942544/1033173712" : androidInterstitialId;
+        INTERSTITIAL_ID_REWARDED = useTestAds ? "ca-app-pub-3940256099942544/1033173712" : (string.IsNullOrEmpty(androidInterstitialIdRewarded) ? androidInterstitialId : androidInterstitialIdRewarded);
+
+        REWARDED_IDS[0] = useTestAds ? "ca-app-pub-3940256099942544/5224354917" : androidRewardedId1;
+        REWARDED_IDS[1] = useTestAds ? "ca-app-pub-3940256099942544/5224354917" : (string.IsNullOrEmpty(androidRewardedId2) ? androidRewardedId1 : androidRewardedId2);
+        REWARDED_IDS[2] = useTestAds ? "ca-app-pub-3940256099942544/5224354917" : (string.IsNullOrEmpty(androidRewardedId3) ? androidRewardedId1 : androidRewardedId3);
 #elif UNITY_IOS
-        activeAppId = string.IsNullOrEmpty(iosAppId) ? androidAppId : iosAppId;
-        BANNER_ID = useTestAds ? "ca-app-pub-3940256099942544/2934735716" : (string.IsNullOrEmpty(iosBannerId) ? androidBannerId : iosBannerId);
-        INTERSTITIAL_ID = useTestAds ? "ca-app-pub-3940256099942544/4411468910" : (string.IsNullOrEmpty(iosInterstitialId) ? androidInterstitialId : iosInterstitialId);
-        REWARDED_ID = useTestAds ? "ca-app-pub-3940256099942544/1712485313" : (string.IsNullOrEmpty(iosRewardedId) ? androidRewardedId : iosRewardedId);
-        LONG_REWARDED_ID = useTestAds ? REWARDED_ID : (string.IsNullOrEmpty(iosLongRewardedId) ? REWARDED_ID : iosLongRewardedId);
+        BANNER_ID_1              = useTestAds ? "ca-app-pub-3940256099942544/2934735716" : (string.IsNullOrEmpty(iosBannerId1) ? androidBannerId1 : iosBannerId1);
+        BANNER_ID_2              = useTestAds ? "ca-app-pub-3940256099942544/2934735716" : (string.IsNullOrEmpty(iosBannerId2) ? BANNER_ID_1 : iosBannerId2);
+        INTERSTITIAL_ID          = useTestAds ? "ca-app-pub-3940256099942544/4411468910" : (string.IsNullOrEmpty(iosInterstitialId) ? androidInterstitialId : iosInterstitialId);
+        INTERSTITIAL_ID_REWARDED = useTestAds ? "ca-app-pub-3940256099942544/4411468910" : (string.IsNullOrEmpty(iosInterstitialIdRewarded) ? androidInterstitialIdRewarded : iosInterstitialIdRewarded);
+
+        REWARDED_IDS[0] = useTestAds ? "ca-app-pub-3940256099942544/1712485313" : (string.IsNullOrEmpty(iosRewardedId1) ? androidRewardedId1 : iosRewardedId1);
+        REWARDED_IDS[1] = useTestAds ? "ca-app-pub-3940256099942544/1712485313" : (string.IsNullOrEmpty(iosRewardedId2) ? REWARDED_IDS[0] : iosRewardedId2);
+        REWARDED_IDS[2] = useTestAds ? "ca-app-pub-3940256099942544/1712485313" : (string.IsNullOrEmpty(iosRewardedId3) ? REWARDED_IDS[0] : iosRewardedId3);
 #else
-        activeAppId = androidAppId;
-        BANNER_ID = androidBannerId;
-        INTERSTITIAL_ID = androidInterstitialId;
-        REWARDED_ID = androidRewardedId;
-        LONG_REWARDED_ID = androidLongRewardedId;
+        BANNER_ID_1              = androidBannerId1;
+        BANNER_ID_2              = string.IsNullOrEmpty(androidBannerId2) ? androidBannerId1 : androidBannerId2;
+        INTERSTITIAL_ID          = androidInterstitialId;
+        INTERSTITIAL_ID_REWARDED = string.IsNullOrEmpty(androidInterstitialIdRewarded) ? androidInterstitialId : androidInterstitialIdRewarded;
+
+        REWARDED_IDS[0] = androidRewardedId1;
+        REWARDED_IDS[1] = string.IsNullOrEmpty(androidRewardedId2) ? androidRewardedId1 : androidRewardedId2;
+        REWARDED_IDS[2] = string.IsNullOrEmpty(androidRewardedId3) ? androidRewardedId1 : androidRewardedId3;
 #endif
-        Debug.Log("[Ads] Resolved IDs → App:" + activeAppId + " Banner:" + BANNER_ID + " Interstitial:" + INTERSTITIAL_ID + " Rewarded:" + REWARDED_ID);
     }
 
     private void Start()
     {
-        Debug.Log("[Ads] Starting Ads Manager (Mediation-ready)");
-        if (!useAdMob)
-        {
-            Debug.LogWarning("[Ads] useAdMob is false - no AdMob requests will be made.");
-            return;
-        }
-
-        // Initialize Google Mobile Ads SDK
         MobileAds.Initialize(initStatus =>
         {
             Debug.Log("[Ads] AdMob initialized.");
@@ -110,82 +134,116 @@ public class GoogleAdsManager : MonoBehaviour
 
     private IEnumerator DelayedAdLoad()
     {
-        // slight delay to let initialization stabilize
         yield return new WaitForSeconds(0.5f);
-        CreateBannerIfNeeded();
         LoadBannerAd();
         ShowBanner();
 
         LoadInterstitialAd();
-        LoadRewardedAd(false);
+        LoadInterstitialRewardedAd();
 
-        StartCoroutine(AutoRefreshBanner());
+        // Load all 3 rewarded ad placements
+        LoadRewardedAdPlacement(0);
+        LoadRewardedAdPlacement(1);
+        LoadRewardedAdPlacement(2);
     }
 
-    #region NO_ADS
-    private bool IsNoAds()
+    private bool IsNoAds() => PlayerPrefs.GetInt("NO_ADS", 0) == 1;
+
+    #region BANNER (DUAL ID ROTATION & FALLBACK)
+
+    private string GetActiveBannerId()
     {
-        return PlayerPrefs.GetInt("NO_ADS", 0) == 1;
+        return currentBannerIndex == 0 ? BANNER_ID_1 : BANNER_ID_2;
     }
-    #endregion
 
-    #region BANNER
     private void CreateBannerIfNeeded()
     {
         if (bannerView != null) return;
 
-        AdSize size = useAdaptiveBanner ? AdSize.GetCurrentOrientationAnchoredAdaptiveBannerAdSizeWithWidth(AdSize.FullWidth) : AdSize.Banner;
-        bannerView = new BannerView(BANNER_ID, size, AdPosition.Bottom);
+        AdSize size = useAdaptiveBanner
+            ? AdSize.GetCurrentOrientationAnchoredAdaptiveBannerAdSizeWithWidth(AdSize.FullWidth)
+            : AdSize.Banner;
+
+        string activeUnitId = GetActiveBannerId();
+        Debug.Log($"[Ads] Creating BannerView with Unit ID #{currentBannerIndex + 1}: {activeUnitId}");
+        bannerView = new BannerView(activeUnitId, size, AdPosition.Bottom);
 
         bannerView.OnBannerAdLoaded += () =>
         {
             bannerRetryCount = 0;
             if (isBannerVisible) bannerView.Show();
-            Debug.Log("[Ads] AdMob Banner Loaded");
+            Debug.Log($"[Ads] Banner #{currentBannerIndex + 1} loaded successfully.");
+
+            // Schedule next banner rotation
+            StartBannerRotationTimer();
         };
 
         bannerView.OnBannerAdLoadFailed += (LoadAdError error) =>
         {
             bannerRetryCount++;
-            Debug.LogWarning($"[Ads] AdMob Banner Failed: {error}. Retry {bannerRetryCount}/{maxBannerRetriesBeforeUnityFallback}");
-            if (bannerRetryCount >= maxBannerRetriesBeforeUnityFallback && useUnityFallbackBanner)
-            {
-                Debug.LogWarning("[Ads] Banner keeps failing. Showing temporary Unity banner (if available).");
-                // do NOT flip AdMob flag permanently; Unity fallback is temporary
-                ShowUnityBannerFallback();
-            }
-            else
-            {
-                // retry after short delay
-                StartCoroutine(RetryBannerLoad(2f));
-            }
+            Debug.LogWarning($"[Ads] Banner #{currentBannerIndex + 1} load failed ({bannerRetryCount}): {error}");
+
+            // Immediately switch to the secondary banner unit ID as fallback
+            currentBannerIndex = 1 - currentBannerIndex;
+            Debug.Log($"[Ads] Falling back to Banner Unit ID #{currentBannerIndex + 1} ({GetActiveBannerId()})");
+
+            float delay = Mathf.Min(Mathf.Pow(2f, bannerRetryCount), maxRetryDelaySeconds);
+            StartCoroutine(RetryBannerLoad(delay));
         };
     }
 
     public void LoadBannerAd()
     {
         if (IsNoAds()) return;
-        if (!useAdMob) return;
-        if (bannerView == null) CreateBannerIfNeeded();
+        bannerView?.Destroy();
+        bannerView = null;
 
-        bannerView.LoadAd(new AdRequest());
+        CreateBannerIfNeeded();
+        bannerView?.LoadAd(new AdRequest());
     }
 
     public void ShowBanner()
     {
-        if (IsNoAds()) { Debug.Log("[Ads] NO_ADS active - skipping banner."); return; }
-        if (bannerView == null) CreateBannerIfNeeded();
-
-        bannerView.Show();
+        if (IsNoAds()) return;
+        if (bannerView == null) LoadBannerAd();
+        bannerView?.Show();
         isBannerVisible = true;
     }
 
     public void HideBanner()
     {
-        if (bannerView != null)
+        if (bannerView != null) bannerView.Hide();
+        isBannerVisible = false;
+        StopBannerRotationTimer();
+    }
+
+    private void StartBannerRotationTimer()
+    {
+        StopBannerRotationTimer();
+        if (gameObject.activeInHierarchy && isBannerVisible)
         {
-            bannerView.Hide();
-            isBannerVisible = false;
+            bannerRotationCoroutine = StartCoroutine(RotateBannerAfterDelay());
+        }
+    }
+
+    private void StopBannerRotationTimer()
+    {
+        if (bannerRotationCoroutine != null)
+        {
+            StopCoroutine(bannerRotationCoroutine);
+            bannerRotationCoroutine = null;
+        }
+    }
+
+    private IEnumerator RotateBannerAfterDelay()
+    {
+        yield return new WaitForSeconds(bannerRotationIntervalSeconds);
+        if (isBannerVisible && !IsNoAds())
+        {
+            // Toggle between Banner ID 1 and Banner ID 2
+            currentBannerIndex = 1 - currentBannerIndex;
+            Debug.Log($"[Ads] Rotating to Banner Unit ID #{currentBannerIndex + 1} for fresh ad content.");
+            LoadBannerAd();
         }
     }
 
@@ -194,107 +252,147 @@ public class GoogleAdsManager : MonoBehaviour
         yield return new WaitForSeconds(delay);
         LoadBannerAd();
     }
-
-    private IEnumerator AutoRefreshBanner()
-    {
-        while (true)
-        {
-            yield return new WaitForSeconds(30f);
-            if (isBannerVisible && bannerView != null && !IsNoAds())
-            {
-                Debug.Log("[Ads] Refreshing AdMob banner...");
-                LoadBannerAd();
-            }
-        }
-    }
-
-    // Lightweight Unity banner fallback (optional). No heavy init here (keeps mediation-first approach)
-    private void ShowUnityBannerFallback()
-    {
-#if UNITY_ADS
-        if (!useUnityFallbackBanner) return;
-        // If you have Unity Ads and placements set, you may show a Unity banner.
-        // This call is intentionally minimal: developer can re-enable Unity initialization if they want fallback to work.
-        Debug.Log("[Ads] Unity banner fallback requested (ensure Unity Ads SDK and placements configured).");
-#endif
-    }
     #endregion
 
-    #region INTERSTITIAL
+    #region INTERSTITIAL & INTERSTITIAL REWARDED
     public void LoadInterstitialAd()
     {
-        if (!useAdMob) return;
         if (interstitialLoading) return;
+        if (isInterstitialLoaded && interstitialAd != null && interstitialAd.CanShowAd()) return;
 
         interstitialLoading = true;
         interstitialAd?.Destroy();
-        interstitialAd = null;
+        interstitialAd   = null;
         isInterstitialLoaded = false;
 
-        Debug.Log("[Ads] Loading AdMob Interstitial...");
         InterstitialAd.Load(INTERSTITIAL_ID, new AdRequest(), (ad, error) =>
         {
             interstitialLoading = false;
+
             if (error != null || ad == null)
             {
                 Debug.LogWarning($"[Ads] Interstitial load failed: {error}");
+                interstitialRetryCount++;
+                float delay = Mathf.Min(Mathf.Pow(2f, interstitialRetryCount), maxRetryDelaySeconds);
+                StartCoroutine(RetryInterstitialLoad(delay));
                 return;
             }
 
-            interstitialAd = ad;
-            isInterstitialLoaded = true;
-            Debug.Log("[Ads] AdMob Interstitial Loaded");
+            interstitialRetryCount = 0;
+            interstitialAd         = ad;
+            isInterstitialLoaded   = true;
+            Debug.Log("[Ads] Interstitial loaded.");
 
             ad.OnAdFullScreenContentClosed += () =>
             {
                 isInterstitialLoaded = false;
                 LoadInterstitialAd();
-                
-                // If this was a fallback for rewarded ad, give the reward!
-                if (useInterstitialAsFallback)
+
+                if (interstitialIsRewardedFallback)
                 {
-                    useInterstitialAsFallback = false;
-                    Debug.Log("[Ads] Interstitial fallback closed, giving reward!");
-                    if (onRewardedCompleteCallback != null)
-                    {
-                        onRewardedCompleteCallback?.Invoke(true);
-                        onRewardedCompleteCallback = null;
-                    }
+                    interstitialIsRewardedFallback = false;
+                    FireRewardCallback(true);
                 }
             };
 
-            ad.OnAdFullScreenContentFailed += (iError) =>
+            ad.OnAdFullScreenContentFailed += (AdError iError) =>
             {
                 Debug.LogWarning($"[Ads] Interstitial show failed: {iError}");
                 isInterstitialLoaded = false;
-                
-                // If this was a fallback for rewarded ad, try to show no ads popup
-                if (useInterstitialAsFallback)
+                LoadInterstitialAd();
+
+                if (interstitialIsRewardedFallback)
                 {
-                    useInterstitialAsFallback = false;
+                    interstitialIsRewardedFallback = false;
                     ShowNoAdsAvailablePopup();
-                    if (onRewardedCompleteCallback != null)
-                    {
-                        onRewardedCompleteCallback?.Invoke(false);
-                        onRewardedCompleteCallback = null;
-                    }
+                    FireRewardCallback(false);
                 }
             };
         });
     }
 
+    private IEnumerator RetryInterstitialLoad(float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        LoadInterstitialAd();
+    }
+
+    public void LoadInterstitialRewardedAd()
+    {
+        if (interstitialRewardedLoading) return;
+        if (isInterstitialRewardedLoaded && interstitialAdRewarded != null && interstitialAdRewarded.CanShowAd()) return;
+
+        interstitialRewardedLoading = true;
+        interstitialAdRewarded?.Destroy();
+        interstitialAdRewarded = null;
+        isInterstitialRewardedLoaded = false;
+
+        Debug.Log("[Ads] Loading Dedicated Interstitial Rewarded Ad…");
+        InterstitialAd.Load(INTERSTITIAL_ID_REWARDED, new AdRequest(), (ad, error) =>
+        {
+            interstitialRewardedLoading = false;
+
+            if (error != null || ad == null)
+            {
+                Debug.LogWarning($"[Ads] Dedicated Interstitial Rewarded load failed: {error}");
+                interstitialRewardedRetryCount++;
+                float delay = Mathf.Min(Mathf.Pow(2f, interstitialRewardedRetryCount), maxRetryDelaySeconds);
+                StartCoroutine(RetryInterstitialRewardedLoad(delay));
+                return;
+            }
+
+            interstitialRewardedRetryCount = 0;
+            interstitialAdRewarded        = ad;
+            isInterstitialRewardedLoaded  = true;
+            Debug.Log("[Ads] Dedicated Interstitial Rewarded Ad loaded.");
+
+            ad.OnAdFullScreenContentClosed += () =>
+            {
+                isInterstitialRewardedLoaded = false;
+                LoadInterstitialRewardedAd();
+
+                if (interstitialIsRewardedFallback)
+                {
+                    interstitialIsRewardedFallback = false;
+                    FireRewardCallback(true);
+                }
+            };
+
+            ad.OnAdFullScreenContentFailed += (AdError iError) =>
+            {
+                Debug.LogWarning($"[Ads] Dedicated Interstitial Rewarded show failed: {iError}");
+                isInterstitialRewardedLoaded = false;
+                LoadInterstitialRewardedAd();
+
+                // Try normal interstitial fallback if dedicated interstitial rewarded fails
+                if (!TryShowInterstitialAsFallback())
+                {
+                    ShowNoAdsAvailablePopup();
+                    FireRewardCallback(false);
+                }
+            };
+        });
+    }
+
+    private IEnumerator RetryInterstitialRewardedLoad(float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        LoadInterstitialRewardedAd();
+    }
+
     public void ShowInterstitial()
     {
-        if (IsNoAds()) { Debug.Log("[Ads] NO_ADS active - skipping interstitial."); return; }
-        if (Time.time - lastInterstitialTime < interstitialCooldown)
+        if (IsNoAds()) return;
+
+        float elapsed = Time.time - lastInterstitialTime;
+        if (elapsed < interstitialCooldown)
         {
-            Debug.Log("[Ads] Interstitial on cooldown.");
+            Debug.Log($"[Ads] Interstitial cooldown ({interstitialCooldown - elapsed:F0}s left).");
             return;
         }
 
-        if (useAdMob && isInterstitialLoaded && interstitialAd != null && interstitialAd.CanShowAd())
+        if (isInterstitialLoaded && interstitialAd != null && interstitialAd.CanShowAd())
         {
-            Debug.Log("[Ads] Showing AdMob Interstitial");
             interstitialAd.Show();
             lastInterstitialTime = Time.time;
             return;
@@ -302,139 +400,187 @@ public class GoogleAdsManager : MonoBehaviour
 
         Debug.Log("[Ads] No interstitial available.");
     }
+
+    private bool TryShowInterstitialRewardedAsFallback()
+    {
+        if (!isInterstitialRewardedLoaded || interstitialAdRewarded == null || !interstitialAdRewarded.CanShowAd())
+            return false;
+
+        interstitialIsRewardedFallback = true;
+        interstitialAdRewarded.Show();
+        lastInterstitialTime = Time.time;
+        Debug.Log("[Ads] Showing Dedicated Interstitial Rewarded ad as fallback.");
+        return true;
+    }
+
+    private bool TryShowInterstitialAsFallback()
+    {
+        if (!isInterstitialLoaded || interstitialAd == null || !interstitialAd.CanShowAd())
+            return false;
+
+        interstitialIsRewardedFallback = true;
+        interstitialAd.Show();
+        lastInterstitialTime = Time.time;
+        Debug.Log("[Ads] Showing Interstitial as fallback.");
+        return true;
+    }
     #endregion
 
-    #region REWARDED
-    private bool wasRewardedThisSession = false;
-    private bool useInterstitialAsFallback = false;
-    
-    public void LoadRewardedAd(bool isLongAd)
+    #region REWARDED (3 PLACEMENTS)
+
+    public void LoadRewardedAd(bool isLongAd = false) => LoadRewardedAdPlacement(0);
+
+    public void LoadRewardedAdPlacement(int index)
     {
-        if (!useAdMob) return;
-        if (rewardedLoading) return;
+        if (index < 0 || index >= 3) return;
+        if (rewardedLoading[index]) return;
+        if (isRewardedLoaded[index] && rewardedAds[index] != null && rewardedAds[index].CanShowAd()) return;
 
-        rewardedLoading = true;
-        rewardedAd?.Destroy();
-        rewardedAd = null;
-        isRewardedLoaded = false;
+        rewardedLoading[index] = true;
+        rewardedAds[index]?.Destroy();
+        rewardedAds[index]     = null;
+        isRewardedLoaded[index] = false;
 
-        string unit = isLongAd ? LONG_REWARDED_ID : REWARDED_ID;
-        Debug.Log("[Ads] Loading AdMob Rewarded...");
-        RewardedAd.Load(unit, new AdRequest(), (ad, error) =>
+        string unitId = REWARDED_IDS[index];
+        int placementNum = index + 1;
+        Debug.Log($"[Ads] Loading Rewarded Placement #{placementNum} ({unitId})…");
+
+        RewardedAd.Load(unitId, new AdRequest(), (ad, error) =>
         {
-            rewardedLoading = false;
+            rewardedLoading[index] = false;
+
             if (error != null || ad == null)
             {
-                Debug.LogWarning($"[Ads] Rewarded load failed: {error}");
+                Debug.LogWarning($"[Ads] Rewarded Placement #{placementNum} load failed: {error}");
+                rewardedRetryCount[index]++;
+                float delay = Mathf.Min(Mathf.Pow(2f, rewardedRetryCount[index]), maxRetryDelaySeconds);
+                StartCoroutine(RetryRewardedLoadPlacement(index, delay));
                 return;
             }
 
-            rewardedAd = ad;
-            isRewardedLoaded = true;
-            Debug.Log("[Ads] AdMob Rewarded Loaded");
+            rewardedRetryCount[index] = 0;
+            rewardedAds[index]        = ad;
+            isRewardedLoaded[index]   = true;
+            Debug.Log($"[Ads] Rewarded Placement #{placementNum} loaded.");
 
             ad.OnAdFullScreenContentClosed += () =>
             {
-                Debug.Log("[Ads] Rewarded ad closed");
-                if (onRewardedCompleteCallback != null)
-                {
-                    onRewardedCompleteCallback?.Invoke(wasRewardedThisSession);
-                    onRewardedCompleteCallback = null;
-                }
-                wasRewardedThisSession = false;
-                isRewardedLoaded = false;
-                LoadRewardedAd(false);
+                bool didEarn = earnedRewardThisShow;
+                earnedRewardThisShow = false;
+                isRewardedLoaded[index] = false;
+                FireRewardCallback(didEarn);
+                LoadRewardedAdPlacement(index);
             };
 
-            ad.OnAdFullScreenContentFailed += (iError) =>
+            ad.OnAdFullScreenContentFailed += (AdError iError) =>
             {
-                Debug.LogWarning($"[Ads] Rewarded show failed: {iError}");
-                if (onRewardedCompleteCallback != null)
+                Debug.LogWarning($"[Ads] Rewarded Placement #{placementNum} show failed: {iError}");
+                earnedRewardThisShow = false;
+                isRewardedLoaded[index] = false;
+                LoadRewardedAdPlacement(index);
+
+                // Try Dedicated Interstitial Rewarded fallback first, then general Interstitial
+                if (!TryShowInterstitialRewardedAsFallback() && !TryShowInterstitialAsFallback())
                 {
-                    onRewardedCompleteCallback?.Invoke(false);
-                    onRewardedCompleteCallback = null;
+                    ShowNoAdsAvailablePopup();
+                    FireRewardCallback(false);
                 }
-                wasRewardedThisSession = false;
-                isRewardedLoaded = false;
             };
         });
     }
 
+    private IEnumerator RetryRewardedLoadPlacement(int index, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        LoadRewardedAdPlacement(index);
+    }
+
+    // Default call -> Placement 1
     public void ShowRewardedAd(Action<bool> onComplete, bool skipReward = false)
     {
-        onRewardedCompleteCallback = (success) =>
-        {
-            onComplete?.Invoke(success && !skipReward);
-        };
-        wasRewardedThisSession = false;
-        useInterstitialAsFallback = false;
+        ShowRewardedAdPlacement(1, onComplete, skipReward);
+    }
 
-        if (IsNoAds()) { Debug.Log("[Ads] NO_ADS active - skipping rewarded."); onComplete?.Invoke(false); return; }
+    // Specific placement functions:
+    public void ShowRewardedAd1(Action<bool> onComplete, bool skipReward = false) => ShowRewardedAdPlacement(1, onComplete, skipReward);
+    public void ShowRewardedAd2(Action<bool> onComplete, bool skipReward = false) => ShowRewardedAdPlacement(2, onComplete, skipReward);
+    public void ShowRewardedAd3(Action<bool> onComplete, bool skipReward = false) => ShowRewardedAdPlacement(3, onComplete, skipReward);
 
-        // First try to show rewarded ad
-        if (useAdMob && isRewardedLoaded && rewardedAd != null && rewardedAd.CanShowAd())
+    /// <summary>
+    /// Shows rewarded ad for placement 1, 2, or 3.
+    /// Fallback chain: Primary Rewarded Ad -> Dedicated Interstitial Rewarded Ad -> General Interstitial Ad.
+    /// </summary>
+    public void ShowRewardedAdPlacement(int placementNum, Action<bool> onComplete, bool skipReward = false)
+    {
+        if (IsNoAds()) { onComplete?.Invoke(false); return; }
+
+        int index = Mathf.Clamp(placementNum - 1, 0, 2);
+
+        pendingRewardCallback = onComplete;
+        skipRewardFlag        = skipReward;
+        earnedRewardThisShow  = false;
+
+        // 1. Try Primary Rewarded Ad for this placement
+        if (isRewardedLoaded[index] && rewardedAds[index] != null && rewardedAds[index].CanShowAd())
         {
-            Debug.Log("[Ads] Showing AdMob Rewarded");
-            
-            rewardedAd.Show(reward =>
-            {
-                Debug.Log("[Ads] Rewarded ad rewarded");
-                wasRewardedThisSession = true;
-            });
+            Debug.Log($"[Ads] Showing Rewarded Placement #{placementNum}.");
+            rewardedAds[index].Show(reward => { earnedRewardThisShow = true; });
             return;
         }
 
-        // If no rewarded, try interstitial as fallback
-        Debug.Log("[Ads] No rewarded available, trying interstitial as fallback...");
-        if (useAdMob && isInterstitialLoaded && interstitialAd != null && interstitialAd.CanShowAd())
-        {
-            Debug.Log("[Ads] Showing Interstitial as fallback for Rewarded");
-            useInterstitialAsFallback = true;
-            interstitialAd.Show();
-            lastInterstitialTime = Time.time;
-            return;
-        }
+        // 2. Fallback to Dedicated Interstitial Rewarded Ad
+        Debug.Log($"[Ads] Rewarded Placement #{placementNum} not ready – trying Dedicated Interstitial Rewarded fallback.");
+        if (TryShowInterstitialRewardedAsFallback()) return;
 
-        // If neither rewarded nor interstitial available, show popup and return false
+        // 3. Fallback to General Interstitial Ad
+        Debug.Log($"[Ads] Dedicated Interstitial Rewarded not ready – trying General Interstitial fallback.");
+        if (TryShowInterstitialAsFallback()) return;
+
+        // 4. No ads available
         Debug.Log("[Ads] No ads available.");
         ShowNoAdsAvailablePopup();
         onComplete?.Invoke(false);
+        pendingRewardCallback = null;
     }
-    // Method to show "No Ads Available" popup 
-    private void ShowNoAdsAvailablePopup() 
-    { 
-        // Check if SpinWheelManager exists and use its status panel first! 
-        SpinWheelManager spinWheelManager = FindObjectOfType<SpinWheelManager>(); 
-        if (spinWheelManager != null) 
-        { 
-            spinWheelManager.ShowStatus("No ads available right now!"); 
-            return; 
-        } 
 
-        // Check if RewardAdButtonManager exists and use its status panel 
-        RewardAdButtonManager rewardAdButtonManager = FindObjectOfType<RewardAdButtonManager>(); 
-        if (rewardAdButtonManager != null) 
-        { 
-            rewardAdButtonManager.ShowStatus("No ads available right now!"); 
-            return; 
-        } 
+    private void FireRewardCallback(bool earned)
+    {
+        if (pendingRewardCallback == null) return;
+        bool result = earned && !skipRewardFlag;
+        var cb = pendingRewardCallback;
+        pendingRewardCallback = null;
+        skipRewardFlag        = false;
+        cb.Invoke(result);
+    }
 
-        // If no managers found, just log for now 
-        Debug.LogWarning("[Ads] No ads available popup would be shown here!"); 
-    } 
+    private void ShowNoAdsAvailablePopup()
+    {
+        SpinWheelManager spin = FindObjectOfType<SpinWheelManager>();
+        if (spin != null) { spin.ShowStatus("No ads available right now!"); return; }
+
+        RewardAdButtonManager rewardBtn = FindObjectOfType<RewardAdButtonManager>();
+        if (rewardBtn != null) { rewardBtn.ShowStatus("No ads available right now!"); return; }
+    }
     #endregion
 
     #region PUBLIC HELPERS
     public void ShowInterstitialFromButton() => ShowInterstitial();
-    public void ShowRewardedFromButton() => ShowRewardedAd(success => Debug.Log("[Ads] Rewarded from Button: " + success));
-    public void ShowBannerFromUI() => ShowBanner();
-    public void HideBannerFromUI() => HideBanner();
+    public void ShowRewardedFromButton()     => ShowRewardedAd1(success => Debug.Log("[Ads] Rewarded 1: " + success));
+    public void ShowRewarded1FromButton()    => ShowRewardedAd1(success => Debug.Log("[Ads] Rewarded 1: " + success));
+    public void ShowRewarded2FromButton()    => ShowRewardedAd2(success => Debug.Log("[Ads] Rewarded 2: " + success));
+    public void ShowRewarded3FromButton()    => ShowRewardedAd3(success => Debug.Log("[Ads] Rewarded 3: " + success));
+    public void ShowBannerFromUI()           => ShowBanner();
+    public void HideBannerFromUI()           => HideBanner();
     #endregion
 
     private void OnDestroy()
     {
         bannerView?.Destroy();
         interstitialAd?.Destroy();
-        rewardedAd?.Destroy();
+        interstitialAdRewarded?.Destroy();
+        for (int i = 0; i < 3; i++)
+        {
+            rewardedAds[i]?.Destroy();
+        }
     }
 }

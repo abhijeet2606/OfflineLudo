@@ -34,7 +34,7 @@ public class RewardAdButtonManager : MonoBehaviour
             return;
         }
 
-        GoogleAdsManager.Instance.ShowRewardedAd(OnRewardedComplete, false);
+        GoogleAdsManager.Instance.ShowRewardedAd3(OnRewardedComplete, false);
     }
 
     private void OnRewardedComplete(bool success)

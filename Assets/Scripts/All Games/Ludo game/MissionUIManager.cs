@@ -1180,7 +1180,7 @@ public class MissionUIManager : MonoBehaviour
             return;
         }
 
-        GoogleAdsManager.Instance.ShowRewardedAd(success =>
+        GoogleAdsManager.Instance.ShowRewardedAd2(success =>
         {
             if (!success)
             {

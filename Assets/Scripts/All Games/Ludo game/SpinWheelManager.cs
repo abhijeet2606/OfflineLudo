@@ -161,7 +161,7 @@ public class SpinWheelManager : MonoBehaviour
         else
         {
             // Normal free spin - update cooldown to TOMORROW'S MIDNIGHT LOCAL TIME (00:00)
-            nextFreeSpinTime = DateTime.Now.Date.AddDays(1); // Tomorrow at 00:00 local time
+            nextFreeSpinTime = DateTime.Now.Date.AddDays(1); 
             SaveSpinTime();
         }
     }
@@ -243,7 +243,7 @@ public class SpinWheelManager : MonoBehaviour
 
         videoSpinButton.interactable = false;
 
-        GoogleAdsManager.Instance.ShowRewardedAd(success =>
+        GoogleAdsManager.Instance.ShowRewardedAd1(success =>
         {
             if (success)
             {
