@@ -10,7 +10,7 @@ public class RollingDice : MonoBehaviour
     public SpriteRenderer SpriteRenderer;
     public int numberGot;
     public SpriteRenderer diceAnimation;
-    public Coroutine generateRandomNumber; // Made public so it can be checked in GameManager
+    public Coroutine generateRandomNumber;
     public PathMain pathMain;
     PlayerPieces[] currentPlayerPieces;
     PathPoint[] pathPointToMoveOn;
@@ -18,11 +18,8 @@ public class RollingDice : MonoBehaviour
     PlayerPieces outPlayerPiece;
     int maxNumber = 6;
 
-    // Consecutive rolls (while every piece of this colour is still in base) that did NOT
-    // come up six. Reset whenever a six is rolled or a piece leaves base; see RollBiasedDiceValue.
     private int noSixStreak = 0;
     
-    // UI Button references
     public Button backButton;
     public Button menuButton;
     public Button replayButton;
@@ -39,16 +36,14 @@ public class RollingDice : MonoBehaviour
 
     public void OnMouseDown()
     {
-        // Prevent manual rolling for green player in practice mode
         if (GameManager.gm.practiceMode && this == GameManager.gm.manageRollingDice[2])
         {
-            return; // Don't allow manual rolling for green player (AI) in practice mode
+            return;
         }
         
-        // Prevent multiple clicks from being processed
         if (!GameManager.gm.canDiceRoll || generateRandomNumber != null || movePlayerPieces != null)
         {
-            return; // Exit if dice is already rolling, a piece is moving, or not allowed to roll
+            return;
         }
         
         RollDiceWithManualValue(GameManager.gm.testDiceValue);
@@ -56,10 +51,9 @@ public class RollingDice : MonoBehaviour
 
     public void mouseRoll()
     {
-        // Prevent multiple clicks from being processed
         if (!GameManager.gm.canDiceRoll || generateRandomNumber != null || movePlayerPieces != null)
         {
-            return; // Exit if dice is already rolling, a piece is moving, or not allowed to roll
+            return;
         }
         
         RollDiceWithManualValue(GameManager.gm.testDiceValue);
@@ -67,13 +61,11 @@ public class RollingDice : MonoBehaviour
 
     public void RollDiceWithManualValue(int manualValue)
     {
-        // Prevent multiple dice rolls while one is in progress
         if (!GameManager.gm.canDiceRoll || generateRandomNumber != null || movePlayerPieces != null)
         {
-            return; // Exit if dice is already rolling, a piece is moving, or not allowed to roll
+            return;
         }
         
-        // Start the rolling coroutine
         generateRandomNumber = StartCoroutine(rolling(manualValue));
     }
 
@@ -104,17 +96,14 @@ public class RollingDice : MonoBehaviour
                 yield break;
             }
             
-            // Ensure dice animation is properly shown during rolling
             if (!diceAnimation.gameObject.activeSelf)
             {
                 diceAnimation.gameObject.SetActive(true);
                 SpriteRenderer.gameObject.SetActive(false);
             }
             
-            // Use consistent dice animation for all players
-            yield return new WaitForSeconds(0.5f); // Consistent animation for all players
+            yield return new WaitForSeconds(0.5f);
             
-            // Process dice roll logic
             try
             {
                 if (GameManager.gm.totalSix == 2)
@@ -134,17 +123,13 @@ public class RollingDice : MonoBehaviour
                     }
                     else
                     {
-                        // Avoid recursive coroutine calls which can cause stack overflow
                         if (generateRandomNumber != null)
                         {
                             StopCoroutine(generateRandomNumber);
                             generateRandomNumber = null;
                         }
-                        // Ensure dice is in correct state before retrying
                         SpriteRenderer.gameObject.SetActive(true);
                         diceAnimation.gameObject.SetActive(false);
-                        
-                        // Exit the try block without yielding
                         throw new System.Exception("Need to retry rolling");
                     }
                 }
@@ -163,7 +148,6 @@ public class RollingDice : MonoBehaviour
                 if (numberGot == 5)
                 {
                     GameManager.gm.totalSix++;
-                    // Track Roll Six Mission
                     if (MissionProgressManager.Instance != null)
                     {
                         MissionProgressManager.Instance.OnRollSix();
@@ -176,34 +160,27 @@ public class RollingDice : MonoBehaviour
                 SpriteRenderer.sprite = number[numberGot];
                 GameManager.gm.numberOfStepsToMove = numberGot + 1;
                 
-                // Always ensure the dice animation is hidden and the sprite is shown
                 SpriteRenderer.gameObject.SetActive(true);
                 diceAnimation.gameObject.SetActive(false);
             }
             catch (System.Exception e)
             {
-                // Check if this is our special retry exception
                 bool needsRetry = e.Message == "Need to retry rolling";
                 
                 if (needsRetry)
                 {
-                    // Exit the try-catch block to handle retry
-                    // Always ensure the dice animation is hidden and the sprite is shown
                     SpriteRenderer.gameObject.SetActive(true);
                     diceAnimation.gameObject.SetActive(false);
                     generateRandomNumber = null;
                     
-                    // Set flag to retry after exiting catch block
                     retryNeeded = true;
                     retryValue = manualValue;
                 }
                 else
                 {
-                    // Log the error and recover game state for real errors
                     Debug.LogError("Error in rolling dice: " + e.Message + "\n" + e.StackTrace);
                     GameManager.gm.canDiceRoll = true;
                     GameManager.gm.transferDice = true;
-                    // Always ensure the dice animation is hidden and the sprite is shown
                     SpriteRenderer.gameObject.SetActive(true);
                     diceAnimation.gameObject.SetActive(false);
                     generateRandomNumber = null;
@@ -212,12 +189,10 @@ public class RollingDice : MonoBehaviour
             }
         }
         
-        // Handle retry if needed
         if (retryNeeded)
         {
             yield return new WaitForEndOfFrame();
             
-            // Check if this was a retry from the online multiplayer section
             if (GameManager.gm.ludoOnline != null && GameManager.gm.ludoOnline.multiplayerMode && 
                 GameManager.gm.manageRollingDice[GameManager.gm.ludoOnline.selfColour] != GameManager.gm.RollingDice)
             {
@@ -225,7 +200,6 @@ public class RollingDice : MonoBehaviour
                 yield break;
             }
             
-            // Retry the roll
             generateRandomNumber = StartCoroutine(rolling(retryValue));
             yield break;
         }
@@ -236,13 +210,11 @@ public class RollingDice : MonoBehaviour
         
         (currentPlayerPieces, pathPointToMoveOn) = GetCurrentPlayerDetails();
         
-        // Check for null references to prevent crashes
         if (currentPlayerPieces == null || pathPointToMoveOn == null)
         {
             Debug.LogError("Critical error: currentPlayerPieces or pathPointToMoveOn is null");
             GameManager.gm.canDiceRoll = true;
             GameManager.gm.transferDice = true;
-            // Ensure dice is visible and animation is hidden
             SpriteRenderer.gameObject.SetActive(true);
             diceAnimation.gameObject.SetActive(false);
             generateRandomNumber = null;
@@ -250,11 +222,8 @@ public class RollingDice : MonoBehaviour
         }
         
         int outPieces = GetOutPlayerCount();
-        
-        // Check which pieces are able to move
         List<PlayerPieces> movablePieces = GetMovablePieces();
 
-        // New logic to handle automatic moves or manual selection
         if (numberOfSteps == 6 && outPieces == 0 && GameManager.gm.canPlayerMove && (!GameManager.gm.practiceMode || GameManager.gm.currentPlayerIndex != 2))
         {
             GameManager.gm.canPlayerMove = false;
@@ -262,65 +231,35 @@ public class RollingDice : MonoBehaviour
         }
         else if (numberOfSteps == 6 && outPieces > 0 && outPieces < 4)
         {
-            // If it's a 6 and some pieces are out but not all, let player choose
-            // (they might want to bring out another piece instead of moving an existing one)
             GameManager.gm.canPlayerMove = true;
-            
-            // Normalize the size of all pieces that can be moved to make selection easier
             NormalizeMovablePiecesSize();
         }
         else if (movablePieces.Count == 1)
         {
-            // If only one piece can move, move it automatically
             GameManager.gm.canPlayerMove = false;
-            // Track the coroutine to prevent multiple dice rolls while a piece is moving
             movePlayerPieces = StartCoroutine(moveStep(movablePieces[0].gameObject.name));
         }
         else if (movablePieces.Count > 1)
         {
-            // If multiple pieces can move, let the player choose
             GameManager.gm.canPlayerMove = true;
-            
-            // Normalize the size of all pieces that can be moved to make selection easier
             NormalizeMovablePiecesSize();
         }
         else
         {
-            // No pieces can move, transfer the turn
             yield return new WaitForSeconds(0.5f);
             GameManager.gm.selfDice = false;
             GameManager.gm.transferDice = true;
             
-            // Restore original scaling of all pieces
             RestoreAllPiecesScaling();
-            
-            // Ensure movePlayerPieces is null since we're not moving any pieces
             movePlayerPieces = null;
-            
-            // Call rollingDiceManager directly here since moveStep won't be called
-            // when no pieces can move
             GameManager.gm.rollingDiceManager();
         }
         
-        // Remove the general call to GameManager.gm.rollingDiceManager(); here.
-        // It's now handled by the moveStep coroutine or the special case above.
-        
-        // Always ensure the dice animation is hidden and the sprite is shown at the end
         SpriteRenderer.gameObject.SetActive(true);
         diceAnimation.gameObject.SetActive(false);
-        
         generateRandomNumber = null;
     }
 
-    // Generates the dice face (0-based, i.e. face value - 1) with two fairness/excitement
-    // biases layered on top of a uniform roll, applied identically whether the current
-    // roller is the bot or the human player:
-    //  1. If every one of this colour's pieces is still in base, a six is guaranteed
-    //     within 6 consecutive rolls (never leaves a player stuck unable to start).
-    //  2. Otherwise, if there's a piece that could escape an immediate capture threat or
-    //     capture an opponent this turn, the exact number needed for that has a 50%
-    //     chance of coming up - the same "needed number" priority order the bot's own
-    //     move selection uses (see LudoBotAI.GetPreferredDiceValue).
     private int RollBiasedDiceValue(int maxFaces)
     {
         var (myPieces, myPath) = GetCurrentPlayerDetails();
@@ -332,16 +271,16 @@ public class RollingDice : MonoBehaviour
             if (noSixStreak >= 5)
             {
                 noSixStreak = 0;
-                return 5; // face value 6
+                return 5;
             }
         }
         else
         {
-            noSixStreak = 0; // rule only applies while every piece is in base
+            noSixStreak = 0;
         }
 
         int neededValue = LudoBotAI.GetPreferredDiceValue(GameManager.gm, pathMain, myPieces, myPath);
-        int roll = (neededValue >= 1 && neededValue <= maxFaces && Random.value < 0.5f)
+        int roll = (neededValue >= 1 && neededValue <= maxFaces && Random.value < 0.22f)
             ? neededValue - 1
             : Random.Range(0, maxFaces);
 
@@ -353,7 +292,6 @@ public class RollingDice : MonoBehaviour
         return roll;
     }
 
-    // Helper method to get a list of all pieces that can move with the current dice roll
     private List<PlayerPieces> GetMovablePieces()
     {
         List<PlayerPieces> movablePieces = new List<PlayerPieces>();
@@ -364,12 +302,10 @@ public class RollingDice : MonoBehaviour
 
         foreach (var piece in currentPlayerPieces)
         {
-            // Include pieces that can be brought out with a 6
             if (canBringOutPiece && !piece.isReady && !piece.isCompleted)
             {
                 movablePieces.Add(piece);
             }
-            // Include pieces that are already out and can move
             else if (piece.isReady && !piece.isCompleted && 
                 isPathPointAbleToMove(numberOfSteps, piece.numberOfStepToAlreadyMoved, pathPointToMoveOn) &&
                 piece.numberOfStepToAlreadyMoved + numberOfSteps <= pathPointToMoveOn.Length)
@@ -380,12 +316,9 @@ public class RollingDice : MonoBehaviour
         return movablePieces;
     }
     
-    // Helper method to normalize the size of all pieces that can be moved
     private void NormalizeMovablePiecesSize()
     {
         List<PlayerPieces> movablePieces = GetMovablePieces();
-        
-        // Normalize the size of all movable pieces
         foreach (var piece in movablePieces)
         {
             if (piece != null)
@@ -395,13 +328,9 @@ public class RollingDice : MonoBehaviour
         }
     }
     
-    // Helper method to restore the original scaling of all pieces
     private void RestoreAllPiecesScaling()
     {
-        // Get all path points with player pieces from PlayerOnPathList
         List<PathPoint> pathPointsWithPieces = new List<PathPoint>();
-        
-        // Add all path points with pieces to the list
         foreach (var pathPoint in GameManager.gm.PlayerOnPathList)
         {
             if (pathPoint != null && pathPoint.playerPiecesList.Count > 0)
@@ -410,7 +339,6 @@ public class RollingDice : MonoBehaviour
             }
         }
         
-        // Restore scaling for all path points with pieces
         foreach (var pathPoint in pathPointsWithPieces)
         {
             pathPoint.rescaleAndPositionAllPlayerPieces();
