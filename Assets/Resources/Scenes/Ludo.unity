@@ -1889,7 +1889,7 @@ MonoBehaviour:
   MonthlyBonusRewardCoins: 500
   DailyBonusPositionY: -520
   WeeklyMonthlyBonusPositionY: -415
-  Debug_ResetMissionsOnStart: 1
+  Debug_ResetMissionsOnStart: 0
 --- !u!224 &76174934
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2537,7 +2537,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &124679520
 RectTransform:
   m_ObjectHideFlags: 0
@@ -9479,7 +9479,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &608480539
 RectTransform:
   m_ObjectHideFlags: 0
@@ -29272,10 +29272,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RewardAdButtonManager
   rewardAdButton: {fileID: 1751374552}
+  rewardCoins: 100
   adsStatusPanel: {fileID: 4679602423356241186}
   adsStatusText: {fileID: 8935454332290538434}
-  rewardCoins: 100
   panelDisplayTime: 3
+  lowCoinThreshold: 0
+  intervalSeconds: 1
+  activeDurationSeconds: 0.5
+  bounceScale: 1.1
+  bounceDuration: 0.4
 --- !u!1 &1755838211
 GameObject:
   m_ObjectHideFlags: 0
@@ -31027,7 +31032,7 @@ MonoBehaviour:
   MonthlyBonusRewardCoins: 500
   DailyBonusPositionY: -520
   WeeklyMonthlyBonusPositionY: -415
-  Debug_ResetMissionsOnStart: 1
+  Debug_ResetMissionsOnStart: 0
 --- !u!1001 &1882721797
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -39244,7 +39249,7 @@ MonoBehaviour:
   nameText: {fileID: 78645265}
   missionNotificationIcon: {fileID: 2092348224}
   useInspectorData: 0
-  testCoins: 10000
+  testCoins: 600
   testTrophies: 10
   testPlayerName: You
   entryFee2Players: 20
@@ -44805,6 +44810,7 @@ GameObject:
   - component: {fileID: 4483481996739832166}
   - component: {fileID: 1224636257032612953}
   - component: {fileID: 3780657487824837861}
+  - component: {fileID: 7232804230523717337}
   m_Layer: 5
   m_Name: SpinWheelPanel
   m_TagString: Untagged
@@ -44812,6 +44818,21 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &7232804230523717337
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7232804230523717336}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86632f5c7c8e64aeb9b63e56a62908da, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DelayedPanelActivator
+  showDelay: 0.5
+  effect: 1
+  effectDuration: 0.35
 --- !u!222 &7246688110886107879
 CanvasRenderer:
   m_ObjectHideFlags: 0

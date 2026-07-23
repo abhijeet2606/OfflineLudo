@@ -40,6 +40,15 @@ public sealed class ProgressDataManager : MonoBehaviour
         return Instance;
     }
 
+    // Fires automatically before the very first scene loads — no dependency on any
+    // button, panel, or gameplay script touching these singletons first.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void BootstrapAtLaunch()
+    {
+        EnsureInstance();
+        MissionProgressManager.EnsureInstance();
+    }
+
     private void Awake()
     {
         if (Instance == null)
@@ -57,6 +66,7 @@ public sealed class ProgressDataManager : MonoBehaviour
         LoadOrCreate();
         PublishAll();
     }
+
 
     private void OnApplicationPause(bool pauseStatus)
     {

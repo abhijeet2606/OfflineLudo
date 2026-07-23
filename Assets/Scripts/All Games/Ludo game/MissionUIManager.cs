@@ -150,13 +150,19 @@ public class MissionUIManager : MonoBehaviour
 
     private void Awake()
     {
+#if UNITY_EDITOR
+        // DEBUG ONLY: never runs in actual device builds.
+        // In Unity Editor, go to Inspector and UNCHECK Debug_ResetMissionsOnStart
+        // to avoid wiping progress every time you hit Play.
         if (Debug_ResetMissionsOnStart)
         {
             ForceResetAllMissionProgress();
             Debug.Log("[Mission] Forced reset complete. Triggering immediate background fetch.");
             StartCoroutine(FetchAndRefreshMissions());
         }
+#endif
     }
+
 
     private void Start()
     {
@@ -192,24 +198,22 @@ public class MissionUIManager : MonoBehaviour
             lastSundayMidnight = lastSundayMidnight.AddDays(-1);
         }
 
-        bool needsReset = false;
         if (string.IsNullOrEmpty(lastResetStr))
         {
-            needsReset = true; 
+            // First launch: initialise the key so we don't reset on first open.
+            PlayerPrefs.SetString("LastWeeklyResetTime", now.ToString("O"));
+            PlayerPrefs.Save();
+            return;
         }
-        else if (DateTime.TryParse(lastResetStr, out DateTime lastReset))
+
+        if (DateTime.TryParse(lastResetStr, out DateTime lastReset))
         {
             if (lastReset < lastSundayMidnight)
             {
-                needsReset = true;
+                PerformWeeklyReset();
+                PlayerPrefs.SetString("LastWeeklyResetTime", now.ToString("O"));
+                PlayerPrefs.Save();
             }
-        }
-
-        if (needsReset)
-        {
-            PerformWeeklyReset();
-            PlayerPrefs.SetString("LastWeeklyResetTime", now.ToString("O"));
-            PlayerPrefs.Save();
         }
     }
 
@@ -220,24 +224,22 @@ public class MissionUIManager : MonoBehaviour
 
         DateTime firstOfCurrentMonth = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
-        bool needsReset = false;
         if (string.IsNullOrEmpty(lastResetStr))
         {
-            needsReset = true;
+            // First launch: initialise the key so we don't reset on first open.
+            PlayerPrefs.SetString("LastMonthlyResetTime", now.ToString("O"));
+            PlayerPrefs.Save();
+            return;
         }
-        else if (DateTime.TryParse(lastResetStr, out DateTime lastReset))
+
+        if (DateTime.TryParse(lastResetStr, out DateTime lastReset))
         {
             if (lastReset < firstOfCurrentMonth)
             {
-                needsReset = true;
+                PerformMonthlyReset();
+                PlayerPrefs.SetString("LastMonthlyResetTime", now.ToString("O"));
+                PlayerPrefs.Save();
             }
-        }
-
-        if (needsReset)
-        {
-            PerformMonthlyReset();
-            PlayerPrefs.SetString("LastMonthlyResetTime", now.ToString("O"));
-            PlayerPrefs.Save();
         }
     }
 
@@ -351,7 +353,7 @@ public class MissionUIManager : MonoBehaviour
     }
 
     [Header("Debug")]
-    public bool Debug_ResetMissionsOnStart = true;
+    public bool Debug_ResetMissionsOnStart = false;
 
     private void ProcessMissionsJson(string json)
     {
@@ -419,10 +421,13 @@ public class MissionUIManager : MonoBehaviour
             };
         }
 
+#if UNITY_EDITOR
         if (Debug_ResetMissionsOnStart)
         {
             ForceResetAllMissionProgress();
         }
+#endif
+
 
 
         // --- EXISTING LOGIC: Process the (possibly reconstructed) data ---
@@ -609,6 +614,110 @@ public class MissionUIManager : MonoBehaviour
 
         return PlayerPrefs.GetString(MissionsCacheKey, "");
     }
+
+    /// <summary>
+    /// Initializes mission tracking at app launch — no panel, no button, no instance needed.
+    /// Replicates the EXACT same logic as Start() + RefreshAllPanels() + SetActiveMissions()
+    /// but works as a pure static method by reading progress from PlayerPrefs directly.
+    /// Called from MissionProgressManager.Awake() so tracking is always ready before any game event.
+    /// </summary>
+    public static void InitializeTracking()
+    {
+        try
+        {
+            // 1. Load JSON (same as LoadMissionsFromCache)
+            string json = ReadCachedMissionsJsonStatic();
+
+            // If persistent file fails, fall back to bundled Resources
+            MissionsApiResponse response = null;
+            if (!string.IsNullOrEmpty(json))
+            {
+                try { response = JsonUtility.FromJson<MissionsApiResponse>(SanitizeMissionsJson(json)); }
+                catch { response = null; }
+            }
+            if (response == null || (response.data == null && (response.challenges == null || response.challenges.Length == 0)))
+            {
+                TextAsset asset = Resources.Load<TextAsset>("MissionData");
+                if (asset != null)
+                    try { response = JsonUtility.FromJson<MissionsApiResponse>(SanitizeMissionsJson(asset.text)); }
+                    catch { }
+            }
+            if (response == null) { Debug.LogWarning("[Mission] InitializeTracking: no JSON."); return; }
+
+            // 2. Handle flat-list format (same as ProcessMissionsJson)
+            if ((response.data == null || response.data.daily == null) &&
+                response.challenges != null && response.challenges.Length > 0)
+            {
+                var all = response.challenges.ToList();
+                int perDay = Mathf.Max(1, Mathf.CeilToInt(all.Count / 7f));
+                var days = new System.Collections.Generic.List<DayChallengesDTO>();
+                for (int d = 1; d <= 7; d++)
+                {
+                    var slice = all.Skip((d - 1) * perDay).Take(perDay).ToArray();
+                    if (slice.Length > 0) days.Add(new DayChallengesDTO { day = d, challenges = slice });
+                }
+                response.data = new MissionsData
+                {
+                    daily   = new MissionPeriodDTO { days = days.ToArray() },
+                    weekly  = new MissionPeriodDTO { days = new[] { new DayChallengesDTO { day = 1, challenges = response.challenges.Take(6).ToArray() } } },
+                    monthly = new MissionPeriodDTO { days = new[] { new DayChallengesDTO { day = 1, challenges = response.challenges.Take(6).ToArray() } } }
+                };
+            }
+            if (response.data == null) { Debug.LogWarning("[Mission] InitializeTracking: data null."); return; }
+
+            // 3. Build daily queue — find first day where not all challenges are done
+            //    (same as GetDailyActiveDay + SelectDailyDay logic)
+            var dailyQ = new System.Collections.Generic.List<ChallengeDTO>();
+            if (response.data.daily?.days != null)
+            {
+                foreach (var dayDto in response.data.daily.days.OrderBy(d => d != null ? d.day : int.MaxValue))
+                {
+                    if (dayDto?.challenges == null || dayDto.challenges.Length == 0) continue;
+                    bool allDone = dayDto.challenges.All(c =>
+                        PlayerPrefs.GetInt("MissionProgressC_" + c.challengeId, 0) >= c.target);
+                    if (!allDone)
+                    {
+                        dailyQ = dayDto.challenges.OrderBy(c => c.slot).ThenBy(c => (int)c.difficulty).ToList();
+                        break;
+                    }
+                }
+            }
+
+            // 4. Weekly queue
+            var weeklyQ = new System.Collections.Generic.List<ChallengeDTO>();
+            if (response.data.weekly?.days?.Length > 0 && response.data.weekly.days[0]?.challenges != null)
+                weeklyQ = response.data.weekly.days[0].challenges
+                    .OrderBy(c => c.slot).ThenBy(c => (int)c.difficulty).ToList();
+
+            // 5. Monthly queue
+            var monthlyQ = new System.Collections.Generic.List<ChallengeDTO>();
+            if (response.data.monthly?.days?.Length > 0 && response.data.monthly.days[0]?.challenges != null)
+                monthlyQ = response.data.monthly.days[0].challenges
+                    .OrderBy(c => c.slot).ThenBy(c => (int)c.difficulty).ToList();
+
+            // 6. GetVisibleMissions equivalent: first 3 unclaimed (same as GetVisibleMissions)
+            System.Func<ChallengeDTO, bool> notDone = c =>
+                PlayerPrefs.GetInt("MissionProgressC_" + c.challengeId, 0) < c.target;
+
+            var activeDailyToTrack   = dailyQ.Where(notDone).Take(3).ToList();
+            var activeWeeklyToTrack  = weeklyQ.Where(notDone).Take(3).ToList();
+            var activeMonthlyToTrack = monthlyQ.Where(notDone).Take(3).ToList();
+
+            // 7. SetActiveMissions — same call as RefreshAllPanels makes
+            MissionProgressManager.Instance.SetActiveMissions(
+                activeDailyToTrack, activeWeeklyToTrack, activeMonthlyToTrack);
+
+            Debug.Log($"[Mission] InitializeTracking OK: " +
+                      $"daily={activeDailyToTrack.Count} " +
+                      $"weekly={activeWeeklyToTrack.Count} " +
+                      $"monthly={activeMonthlyToTrack.Count}");
+        }
+        catch (System.Exception ex)
+        {
+            Debug.LogWarning("[Mission] InitializeTracking error: " + ex.Message + "\n" + ex.StackTrace);
+        }
+    }
+
 
     private static void WriteCachedMissionsJsonStatic(string json)
     {
