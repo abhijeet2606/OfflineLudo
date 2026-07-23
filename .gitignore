@@ -29,7 +29,8 @@ UserSettings/
 *.VC.db
 .idea/
 *.swp
-
+*.apk
+*.aab
 # OS generated
 .DS_Store
 .DS_Store?
