@@ -53,10 +53,17 @@ public class SpinWheelManager : MonoBehaviour
             adsStatusPanel.SetActive(false);
         }
 
-        // Auto-open spin wheel panel if free spin is available at launch!
-        if (IsSpinAvailable() && spinWheelPanel != null)
+        // Auto-open spin wheel panel ONLY if free spin is available at launch!
+        if (spinWheelPanel != null)
         {
-            spinWheelPanel.SetActive(true);
+            if (IsSpinAvailable())
+            {
+                spinWheelPanel.SetActive(true);
+            }
+            else
+            {
+                spinWheelPanel.SetActive(false);
+            }
         }
     }
 

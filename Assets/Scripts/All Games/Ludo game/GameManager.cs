@@ -54,6 +54,17 @@ public class GameManager : MonoBehaviour
     private Text multiplayerResultText;
     public bool isGameOver = false; // Add this line
     
+    // Win reward display & 2x double reward
+    private Text winAmountText;
+    private Button doubleRewardButton;
+    private GameObject doubleRewardPanel; // Parent panel of 2x button (to show/hide)
+    private int lastWinCoinReward = 0; // Stores the coin reward so 2x button knows how much to add
+    
+    // Status panel for 2x reward feedback
+    private GameObject doubleRewardStatusPanel;
+    private Text doubleRewardStatusText;
+    private Coroutine hideStatusCoroutine;
+    
     public int currentPlayerIndex = 0;
     public Coroutine aiTurnCoroutine;
     
@@ -552,6 +563,122 @@ public class GameManager : MonoBehaviour
         winPanel = winPanelObj;
         losePanel = losePanelObj;
     }
+
+    /// <summary>
+    /// Call from UIManager to pass the win amount text, 2x button, its parent panel, and status panel.
+    /// </summary>
+    public void SetWinRewardUI(Text amountText, Button doubleBtn, GameObject doubleBtnPanel, GameObject statusPanel, Text statusText)
+    {
+        winAmountText = amountText;
+        doubleRewardButton = doubleBtn;
+        doubleRewardPanel = doubleBtnPanel;
+        doubleRewardStatusPanel = statusPanel;
+        doubleRewardStatusText = statusText;
+
+        if (doubleRewardButton != null)
+        {
+            doubleRewardButton.onClick.RemoveAllListeners();
+            doubleRewardButton.onClick.AddListener(OnDoubleRewardClicked);
+        }
+
+        // Hide 2x button panel and status panel initially
+        if (doubleRewardPanel != null)
+            doubleRewardPanel.SetActive(false);
+        if (doubleRewardStatusPanel != null)
+            doubleRewardStatusPanel.SetActive(false);
+    }
+
+    /// <summary>
+    /// Called when player clicks the 2x button on win panel.
+    /// Shows rewarded video ad → doubles the winning coins.
+    /// </summary>
+    private void OnDoubleRewardClicked()
+    {
+        if (lastWinCoinReward <= 0) return;
+
+        if (GoogleAdsManager.Instance == null)
+        {
+            ShowDoubleRewardStatus("Ads not available right now. Try again later");
+            Debug.LogWarning("[GameManager] GoogleAdsManager not available for 2x reward.");
+            return;
+        }
+
+        GoogleAdsManager.Instance.ShowRewardedAd1(success =>
+        {
+            if (success)
+            {
+                // Give the same amount again (effectively doubling)
+                int extraCoins = lastWinCoinReward;
+                if (ProgressDataManager.Instance != null)
+                {
+                    ProgressDataManager.Instance.AddCoins(extraCoins);
+                }
+                else
+                {
+                    int current = PlayerPrefs.GetInt("TotalCoins", 0);
+                    PlayerPrefs.SetInt("TotalCoins", current + extraCoins);
+                    PlayerPrefs.Save();
+                }
+
+                // Update the win text to show doubled amount
+                int totalReward = lastWinCoinReward * 2;
+                if (winAmountText != null)
+                    winAmountText.text = $"You won {totalReward} !";
+
+                // Update currency UI
+                LudoGame.UIManager uiManager = FindObjectOfType<LudoGame.UIManager>();
+                if (uiManager != null)
+                {
+                    if (uiManager.useInspectorData)
+                    {
+                        uiManager.testCoins = PlayerPrefs.GetInt("TotalCoins", 0);
+                    }
+                    uiManager.UpdateCurrencyUI();
+                }
+
+                Debug.Log($"[GameManager] 2x Reward! Extra {extraCoins} coins added. Total reward: {totalReward}");
+
+                // Show success status
+                ShowDoubleRewardStatus("Congrats you doubled your coins");
+
+                // Prevent claiming again — remove all listeners so button does nothing
+                lastWinCoinReward = 0;
+                if (doubleRewardButton != null)
+                    doubleRewardButton.onClick.RemoveAllListeners();
+            }
+            else
+            {
+                ShowDoubleRewardStatus("Ads not available right now. Try again later");
+                Debug.Log("[GameManager] 2x Reward ad not completed.");
+            }
+        }, false);
+    }
+
+    /// <summary>
+    /// Shows the status panel with a message for a few seconds then auto-hides it.
+    /// </summary>
+    private void ShowDoubleRewardStatus(string message)
+    {
+        if (doubleRewardStatusPanel != null)
+            doubleRewardStatusPanel.SetActive(true);
+
+        if (doubleRewardStatusText != null)
+            doubleRewardStatusText.text = message;
+
+        // Cancel any existing hide coroutine
+        if (hideStatusCoroutine != null)
+            StopCoroutine(hideStatusCoroutine);
+
+        hideStatusCoroutine = StartCoroutine(HideDoubleRewardStatusAfterDelay(3f));
+    }
+
+    private IEnumerator HideDoubleRewardStatusAfterDelay(float delay)
+    {
+        yield return new WaitForSeconds(delay);
+
+        if (doubleRewardStatusPanel != null)
+            doubleRewardStatusPanel.SetActive(false);
+    }
     
     public void SetMultiplayerPanel(GameObject panel, Text resultText)
     {
@@ -621,6 +748,17 @@ public class GameManager : MonoBehaviour
                     int coinReward = currentBetAmount * 2;
                     ProgressDataManager.Instance.AddCoins(coinReward);
                     
+                    // Store reward for 2x button and show win amount
+                    lastWinCoinReward = coinReward;
+                    if (winAmountText != null)
+                        winAmountText.text = $"You won {coinReward} !";
+                    
+                    // Show 2x button so player can double via ad
+                    if (doubleRewardPanel != null)
+                        doubleRewardPanel.SetActive(true);
+                    if (doubleRewardButton != null)
+                        doubleRewardButton.interactable = true;
+                    
                     Debug.Log($"[GameManager] Practice Mode Win! Rewarding {coinReward} coins and {trophyReward} trophies (Bet: {currentBetAmount})");
                 }
                 else // Loss
@@ -629,12 +767,26 @@ public class GameManager : MonoBehaviour
                     int trophyDeduction = -UnityEngine.Random.Range(2, 6);
                     ProgressDataManager.Instance.AddTrophies(trophyDeduction);
                     
+                    // No win reward — hide win amount and 2x button
+                    lastWinCoinReward = 0;
+                    if (winAmountText != null)
+                        winAmountText.text = "";
+                    if (doubleRewardPanel != null)
+                        doubleRewardPanel.SetActive(false);
+                    
                     // Coins are already deducted when the game starts in PracticeModeBetUI.cs
                     Debug.Log($"[GameManager] Practice Mode Loss. Deducting {Mathf.Abs(trophyDeduction)} trophies. (Bet of {currentBetAmount} was lost)");
                 }
             }
             else
             {
+                // Local multiplayer — hide win reward UI
+                lastWinCoinReward = 0;
+                if (winAmountText != null)
+                    winAmountText.text = "";
+                if (doubleRewardPanel != null)
+                    doubleRewardPanel.SetActive(false);
+                    
                 Debug.Log("[GameManager] Local multiplayer game - no rewards given");
             }
         }
@@ -717,6 +869,11 @@ public class GameManager : MonoBehaviour
         if (winPanel != null) winPanel.SetActive(false);
         if (losePanel != null) losePanel.SetActive(false);
         if (multiplayerPanel != null) multiplayerPanel.SetActive(false);
+        
+        // Reset win reward UI
+        lastWinCoinReward = 0;
+        if (winAmountText != null) winAmountText.text = "";
+        if (doubleRewardPanel != null) doubleRewardPanel.SetActive(false);
     }
     
     // Method to display the rank image for a player

@@ -29,6 +29,13 @@ namespace LudoGame
         public Text multiplayerResultText;
         public PracticeModeBetUI practiceBetUI;
         
+        [Header("Win Reward UI")]
+        public Text winAmountText; // Text on win panel showing "You won X!"
+        public Button doubleRewardButton; // The 2x button
+        public GameObject doubleRewardPanel; // Parent of the 2x button (to show/hide)
+        public GameObject doubleRewardStatusPanel; // Status panel shown after 2x attempt
+        public Text doubleRewardStatusText; // Text in the status panel
+        
         // Game control buttons
         public Button backButton;
         public Button replayButton;
@@ -447,6 +454,9 @@ namespace LudoGame
                 
                 if (multiplayerPanel != null) multiplayerPanel.SetActive(false);
                 GameManager.gm.SetMultiplayerPanel(multiplayerPanel, multiplayerResultText);
+                
+                // Set up win reward UI (win amount text + 2x button + status panel)
+                GameManager.gm.SetWinRewardUI(winAmountText, doubleRewardButton, doubleRewardPanel, doubleRewardStatusPanel, doubleRewardStatusText);
             }
             
             // Make sure all player rank sprites are initially inactive
