@@ -722,6 +722,10 @@ public class GameManager : MonoBehaviour
             this.isGameOver = true; // Set game over flag
             UpdateResultPanels();
 
+            // Analytics: Track result screen
+            if (GameAnalyticsManager.Instance != null)
+                GameAnalyticsManager.Instance.TrackScreenOpen("result");
+
             // Track Game Played/Won Mission
             if (MissionProgressManager.Instance != null)
             {
@@ -760,6 +764,10 @@ public class GameManager : MonoBehaviour
                         doubleRewardButton.interactable = true;
                     
                     Debug.Log($"[GameManager] Practice Mode Win! Rewarding {coinReward} coins and {trophyReward} trophies (Bet: {currentBetAmount})");
+
+                    // Analytics: Track practice mode win
+                    if (GameAnalyticsManager.Instance != null)
+                        GameAnalyticsManager.Instance.TrackGameEnd("win", coinReward, 0);
                 }
                 else // Loss
                 {
@@ -776,6 +784,10 @@ public class GameManager : MonoBehaviour
                     
                     // Coins are already deducted when the game starts in PracticeModeBetUI.cs
                     Debug.Log($"[GameManager] Practice Mode Loss. Deducting {Mathf.Abs(trophyDeduction)} trophies. (Bet of {currentBetAmount} was lost)");
+
+                    // Analytics: Track practice mode loss
+                    if (GameAnalyticsManager.Instance != null)
+                        GameAnalyticsManager.Instance.TrackGameEnd("lose", 0, currentBetAmount);
                 }
             }
             else
@@ -788,6 +800,13 @@ public class GameManager : MonoBehaviour
                     doubleRewardPanel.SetActive(false);
                     
                 Debug.Log("[GameManager] Local multiplayer game - no rewards given");
+
+                // Analytics: Track local multiplayer game end
+                if (GameAnalyticsManager.Instance != null)
+                {
+                    string result = playerRanks[0] == 1 ? "win" : "lose";
+                    GameAnalyticsManager.Instance.TrackGameEnd(result, 0, 0);
+                }
             }
         }
     }

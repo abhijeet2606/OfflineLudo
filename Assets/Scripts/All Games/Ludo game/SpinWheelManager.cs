@@ -159,6 +159,10 @@ public class SpinWheelManager : MonoBehaviour
             spinButton.gameObject.SetActive(false);
         }
 
+        // Analytics: Track spin type
+        if (GameAnalyticsManager.Instance != null)
+            GameAnalyticsManager.Instance.TrackDailyReward(skipAvailabilityCheck ? "video_spin" : "spin");
+
         StartCoroutine(SpinWheelRoutine());
 
         if (skipAvailabilityCheck)
@@ -227,6 +231,10 @@ public class SpinWheelManager : MonoBehaviour
 
         yield return new WaitForSeconds(1f);
         ShowStatus($"You won: {reward}!");
+
+        // Analytics: Track reward claimed
+        if (GameAnalyticsManager.Instance != null)
+            GameAnalyticsManager.Instance.TrackDailyReward("claimed", reward);
 
         yield return new WaitForSeconds(2f);
         wheelRect.localEulerAngles = Vector3.zero;

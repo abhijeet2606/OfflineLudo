@@ -104,6 +104,10 @@ public sealed class ProgressDataManager : MonoBehaviour
 
         PublishAll();
         if (Log) Debug.Log($"[Progress] Coins added local. amount={amount} coinsBefore={bundle.snapshot.coins - amount} coinsNow={bundle.snapshot.coins}");
+
+        // Analytics: Track economy earn event
+        if (GameAnalyticsManager.Instance != null)
+            GameAnalyticsManager.Instance.TrackEconomy("earn", amount, "game", bundle.snapshot.coins);
     }
 
     public void AddTrophies(int amount)
@@ -191,6 +195,11 @@ public sealed class ProgressDataManager : MonoBehaviour
         }
 
         PublishAll();
+
+        // Analytics: Track economy spend event
+        if (GameAnalyticsManager.Instance != null)
+            GameAnalyticsManager.Instance.TrackEconomy("spend", amount, "game", bundle.snapshot.coins);
+
         return true;
     }
 

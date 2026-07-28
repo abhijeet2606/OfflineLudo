@@ -71,6 +71,18 @@ public class PathPoint : MonoBehaviour
                     MissionProgressManager.Instance.OnPawnCaptured();
                 }
 
+                // Analytics: Track token kill
+                if (GameAnalyticsManager.Instance != null)
+                {
+                    string killerColor = "unknown";
+                    if (playerPiece.name.Contains("Blue")) killerColor = "blue";
+                    else if (playerPiece.name.Contains("Red")) killerColor = "red";
+                    else if (playerPiece.name.Contains("Green")) killerColor = "green";
+                    else if (playerPiece.name.Contains("Yellow")) killerColor = "yellow";
+                    bool isBot = !playerPiece.name.Contains("Blue"); // Blue is human player
+                    GameAnalyticsManager.Instance.TrackLudoAction("token_kill", killerColor, 0, isBot);
+                }
+
                 // Play capturing sound
                 GameManager.gm.capturingClip.Play();
             }
@@ -82,6 +94,18 @@ public class PathPoint : MonoBehaviour
         if (IsSafeZone())
         {
             GameManager.gm.safezoneClip.Play();
+
+            // Analytics: Track safe zone reached
+            if (GameAnalyticsManager.Instance != null)
+            {
+                string color = "unknown";
+                if (playerPiece.name.Contains("Blue")) color = "blue";
+                else if (playerPiece.name.Contains("Red")) color = "red";
+                else if (playerPiece.name.Contains("Green")) color = "green";
+                else if (playerPiece.name.Contains("Yellow")) color = "yellow";
+                bool isBot = !playerPiece.name.Contains("Blue");
+                GameAnalyticsManager.Instance.TrackLudoAction("safe_zone", color, 0, isBot);
+            }
         }
         
         return capturedOpponent;

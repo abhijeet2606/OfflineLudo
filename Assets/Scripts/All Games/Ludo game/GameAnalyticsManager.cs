@@ -2,26 +2,90 @@ using UnityEngine;
 using Unity.Services.Core;
 using Unity.Services.Analytics;
 using System.Threading.Tasks;
+using System;
+using System.Collections;
+using System.Collections.Generic;
 
+// ───────────────────────────────────────────────────────────────
+// Event name constants — 17 event types (well under Unity's 100 limit)
+// ───────────────────────────────────────────────────────────────
 public static class AnalyticsEvents
 {
-    public const string FirstOpen = "first_open";
+    // Session
+    public const string FirstOpen    = "first_open";
     public const string SessionStart = "session_start";
-    public const string SessionEnd = "session_end";
+    public const string SessionEnd   = "session_end";
 
-    public const string ButtonClick = "button_click";
-    public const string IapPurchase = "iap_purchase"; // generic IAP result event
+    // Screen & UI
+    public const string ScreenView   = "screen_view";
+    public const string ButtonClick  = "button_click";
+
+    // Gameplay
+    public const string GameStart    = "game_start";
+    public const string GameEnd      = "game_end";
+    public const string GameQuit     = "game_quit";
+
+    // Monetization
+    public const string AdEvent      = "ad_event";
+    public const string IapPurchase  = "iap_purchase";
+
+    // Economy & Shop
+    public const string EconomyEvent = "economy_event";
+    public const string ShopEvent    = "shop_event";
+
+    // Engagement
+    public const string DailyReward  = "daily_reward";
+
+    // Game-Specific
+    public const string LudoAction   = "ludo_action";
+
+    // Diagnostics
+    public const string ErrorEvent       = "error_event";
+    public const string PerformanceEvent = "performance_event";
+
+    // Growth
+    public const string FunnelStep   = "funnel_step";
 }
 
+// ───────────────────────────────────────────────────────────────
+// GameAnalyticsManager — singleton, DontDestroyOnLoad
+// ───────────────────────────────────────────────────────────────
 public class GameAnalyticsManager : MonoBehaviour
 {
-    public static GameAnalyticsManager Instance;  // ✅ ADD THIS
+    public static GameAnalyticsManager Instance;
 
     private static bool isInitialized = false;
 
+    // ── Session tracking ──
+    private string  currentSessionId;
+    private int     sessionNumber;
+    private float   sessionStartTime;
+    private int     screensVisitedCount;
+
+    // ── Screen tracking ──
+    private string  currentScreen = "";
+    private float   screenOpenTime;
+    private string  previousScreen = "";
+
+    // ── Gameplay tracking ──
+    private float   gameStartTime;
+    private string  currentGameMode = "";
+    private int     currentPlayerCount;
+
+    // ── Performance tracking ──
+    private List<float> fpsSamples = new List<float>();
+    private float fpsMinThisSession = float.MaxValue;
+    private Coroutine fpsSamplerCoroutine;
+
+    // ── Safe recording helper ──
+    private bool IsReady => isInitialized && AnalyticsService.Instance != null;
+
+    // ═══════════════════════════════════════════════════════════
+    // LIFECYCLE
+    // ═══════════════════════════════════════════════════════════
+
     private async void Awake()
     {
-        // ✅ SINGLETON SETUP
         if (Instance == null)
         {
             Instance = this;
@@ -36,9 +100,28 @@ public class GameAnalyticsManager : MonoBehaviour
         await InitializeAnalyticsAsync();
     }
 
-    // ---------------------------
+    private void OnApplicationPause(bool paused)
+    {
+        if (paused)
+        {
+            FlushAndEndSession();
+        }
+        else if (isInitialized)
+        {
+            // Returning from pause — treat as new session
+            BeginSession();
+        }
+    }
+
+    private void OnApplicationQuit()
+    {
+        FlushAndEndSession();
+    }
+
+    // ═══════════════════════════════════════════════════════════
     // INITIALIZATION
-    // ---------------------------
+    // ═══════════════════════════════════════════════════════════
+
     private async Task InitializeAnalyticsAsync()
     {
         if (isInitialized) return;
@@ -49,80 +132,401 @@ public class GameAnalyticsManager : MonoBehaviour
             AnalyticsService.Instance.StartDataCollection();
 
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
-            Debug.Log("[Analytics] Initialized");
+            Debug.Log("[Analytics] Initialized successfully");
 #endif
 
+            isInitialized = true;
+
+            // First open (one-time)
             if (!PlayerPrefs.HasKey("first_open_tracked"))
             {
                 TrackFirstOpen();
                 PlayerPrefs.SetInt("first_open_tracked", 1);
+                PlayerPrefs.Save();
             }
 
-            TrackSessionStart();
+            // Start session
+            BeginSession();
 
-            isInitialized = true;
+            // Start FPS sampler
+            fpsSamplerCoroutine = StartCoroutine(SampleFPS());
         }
-        catch (System.Exception e)
+        catch (Exception e)
         {
             Debug.LogError("[Analytics] Init failed: " + e.Message);
         }
     }
 
-    // ---------------------------
-    // BASIC EVENTS
-    // ---------------------------
+    // ═══════════════════════════════════════════════════════════
+    // 1. SESSION ANALYTICS
+    // ═══════════════════════════════════════════════════════════
+
+    private void BeginSession()
+    {
+        sessionNumber = PlayerPrefs.GetInt("analytics_session_number", 0) + 1;
+        PlayerPrefs.SetInt("analytics_session_number", sessionNumber);
+        PlayerPrefs.Save();
+
+        currentSessionId    = Guid.NewGuid().ToString();
+        sessionStartTime    = Time.realtimeSinceStartup;
+        screensVisitedCount = 0;
+
+        TrackSessionStart();
+    }
+
     private void TrackFirstOpen()
     {
+        if (!IsReady) return;
         var evt = new CustomEvent(AnalyticsEvents.FirstOpen);
         evt.Add("game_name", Application.productName);
+        evt.Add("game_version", Application.version);
         AnalyticsService.Instance.RecordEvent(evt);
     }
 
     private void TrackSessionStart()
     {
+        if (!IsReady) return;
         var evt = new CustomEvent(AnalyticsEvents.SessionStart);
-        evt.Add("session_id", System.Guid.NewGuid().ToString());
+        evt.Add("session_id", currentSessionId);
+        evt.Add("session_number", sessionNumber);
+        evt.Add("game_version", Application.version);
+        evt.Add("device_model", SystemInfo.deviceModel);
+        evt.Add("os_version", SystemInfo.operatingSystem);
         AnalyticsService.Instance.RecordEvent(evt);
     }
 
-    private void OnApplicationPause(bool paused)
+    private void FlushAndEndSession()
     {
-        if (paused)
+        if (!IsReady) return;
+
+        // Close current screen if open
+        if (!string.IsNullOrEmpty(currentScreen))
         {
-            var evt = new CustomEvent(AnalyticsEvents.SessionEnd);
-            AnalyticsService.Instance.RecordEvent(evt);
+            TrackScreenClose();
         }
+
+        // Send performance data
+        TrackPerformanceSnapshot();
+
+        int durationSec = Mathf.RoundToInt(Time.realtimeSinceStartup - sessionStartTime);
+
+        var evt = new CustomEvent(AnalyticsEvents.SessionEnd);
+        evt.Add("session_id", currentSessionId);
+        evt.Add("session_duration_sec", durationSec);
+        evt.Add("screens_visited", screensVisitedCount);
+        AnalyticsService.Instance.RecordEvent(evt);
+
+        try { AnalyticsService.Instance.Flush(); } catch { }
     }
 
-    private void OnApplicationQuit()
+    // ═══════════════════════════════════════════════════════════
+    // 2. SCREEN ANALYTICS
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Call when a screen/panel opens. Automatically closes the previous screen.
+    /// </summary>
+    public void TrackScreenOpen(string screenName)
     {
-        try
+        if (!IsReady) return;
+
+        // Auto-close previous screen
+        if (!string.IsNullOrEmpty(currentScreen))
         {
-            AnalyticsService.Instance.Flush();
+            TrackScreenClose();
         }
-        catch { }
+
+        previousScreen  = currentScreen;
+        currentScreen   = screenName;
+        screenOpenTime  = Time.realtimeSinceStartup;
+        screensVisitedCount++;
     }
 
-    // ---------------------------
-    // BUTTON CLICKS
-    // ---------------------------
+    /// <summary>
+    /// Sends the screen_view event with time spent. Called automatically on next TrackScreenOpen or session end.
+    /// </summary>
+    public void TrackScreenClose()
+    {
+        if (!IsReady || string.IsNullOrEmpty(currentScreen)) return;
+
+        float timeSpent = Time.realtimeSinceStartup - screenOpenTime;
+
+        var evt = new CustomEvent(AnalyticsEvents.ScreenView);
+        evt.Add("screen_name", currentScreen);
+        evt.Add("time_spent_sec", Mathf.RoundToInt(timeSpent));
+        evt.Add("previous_screen", string.IsNullOrEmpty(previousScreen) ? "none" : previousScreen);
+        AnalyticsService.Instance.RecordEvent(evt);
+
+        currentScreen = "";
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 3. BUTTON CLICK ANALYTICS
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Track a button click with the current screen context.
+    /// </summary>
     public void TrackButtonClick(string buttonName)
     {
+        if (!IsReady) return;
         var evt = new CustomEvent(AnalyticsEvents.ButtonClick);
-        // Use param name 'name' to match dashboard schema
         evt.Add("name", buttonName);
+        evt.Add("screen", string.IsNullOrEmpty(currentScreen) ? "unknown" : currentScreen);
         AnalyticsService.Instance.RecordEvent(evt);
     }
 
-    // ---------------------------
-    // IAP PURCHASE TRACKING (generic)
-    // ---------------------------
-    public void TrackIapResult(string productId, bool success, string reason = null)
+    // ═══════════════════════════════════════════════════════════
+    // 4. GAMEPLAY ANALYTICS
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Call when a game match starts.
+    /// </summary>
+    public void TrackGameStart(int playerCount, string mode, int entryFee)
     {
+        if (!IsReady) return;
+
+        gameStartTime      = Time.realtimeSinceStartup;
+        currentGameMode    = mode;
+        currentPlayerCount = playerCount;
+
+        var evt = new CustomEvent(AnalyticsEvents.GameStart);
+        evt.Add("player_count", playerCount);
+        evt.Add("mode", mode);
+        evt.Add("entry_fee", entryFee);
+        AnalyticsService.Instance.RecordEvent(evt);
+    }
+
+    /// <summary>
+    /// Call when a game match ends (win/lose).
+    /// </summary>
+    public void TrackGameEnd(string result, int coinsEarned, int coinsLost)
+    {
+        if (!IsReady) return;
+
+        int durationSec = Mathf.RoundToInt(Time.realtimeSinceStartup - gameStartTime);
+
+        var evt = new CustomEvent(AnalyticsEvents.GameEnd);
+        evt.Add("result", result);
+        evt.Add("mode", currentGameMode);
+        evt.Add("duration_sec", durationSec);
+        evt.Add("player_count", currentPlayerCount);
+        evt.Add("coins_earned", coinsEarned);
+        evt.Add("coins_lost", coinsLost);
+        AnalyticsService.Instance.RecordEvent(evt);
+    }
+
+    /// <summary>
+    /// Call when player quits mid-game.
+    /// </summary>
+    public void TrackGameQuit(string reason)
+    {
+        if (!IsReady) return;
+
+        int durationSec = Mathf.RoundToInt(Time.realtimeSinceStartup - gameStartTime);
+
+        var evt = new CustomEvent(AnalyticsEvents.GameQuit);
+        evt.Add("mode", currentGameMode);
+        evt.Add("duration_sec", durationSec);
+        evt.Add("reason", reason);
+        AnalyticsService.Instance.RecordEvent(evt);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 5. AD ANALYTICS
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Track ad lifecycle events.
+    /// adType: "rewarded", "interstitial", "banner"
+    /// action: "requested", "loaded", "shown", "failed", "completed"
+    /// placement: "spin_wheel", "double_reward", "free_coins", "game_over", etc.
+    /// </summary>
+    public void TrackAdEvent(string adType, string action, string placement = "")
+    {
+        if (!IsReady) return;
+        var evt = new CustomEvent(AnalyticsEvents.AdEvent);
+        evt.Add("ad_type", adType);
+        evt.Add("action", action);
+        if (!string.IsNullOrEmpty(placement))
+            evt.Add("placement", placement);
+        AnalyticsService.Instance.RecordEvent(evt);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 6. IAP ANALYTICS (enhanced)
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Track IAP purchase result.
+    /// </summary>
+    public void TrackIapResult(string productId, bool success, string reason = null, int coinsAwarded = 0)
+    {
+        if (!IsReady) return;
         var evt = new CustomEvent(AnalyticsEvents.IapPurchase);
         evt.Add("product_id", productId);
         evt.Add("result", success ? "success" : "failed");
         if (!string.IsNullOrEmpty(reason)) evt.Add("reason", reason);
+        if (coinsAwarded > 0) evt.Add("coins_awarded", coinsAwarded);
         AnalyticsService.Instance.RecordEvent(evt);
     }
+
+    // ═══════════════════════════════════════════════════════════
+    // 7. ERROR TRACKING
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Track errors and failures.
+    /// errorType: "ad_failure", "iap_failure", "api_failure", "network_error"
+    /// </summary>
+    public void TrackError(string errorType, string message)
+    {
+        if (!IsReady) return;
+        var evt = new CustomEvent(AnalyticsEvents.ErrorEvent);
+        evt.Add("error_type", errorType);
+        // Truncate message to avoid oversized events
+        evt.Add("error_message", message.Length > 100 ? message.Substring(0, 100) : message);
+        evt.Add("screen", string.IsNullOrEmpty(currentScreen) ? "unknown" : currentScreen);
+        AnalyticsService.Instance.RecordEvent(evt);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 8. ECONOMY ANALYTICS
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Track coin earn/spend events.
+    /// action: "earn" or "spend"
+    /// source: "match_win", "daily_reward", "ad_reward", "iap", "spin_wheel", "entry_fee", "double_reward", "shop"
+    /// </summary>
+    public void TrackEconomy(string action, int amount, string source, int balanceAfter)
+    {
+        if (!IsReady) return;
+        var evt = new CustomEvent(AnalyticsEvents.EconomyEvent);
+        evt.Add("action", action);
+        evt.Add("amount", amount);
+        evt.Add("source", source);
+        evt.Add("balance_after", balanceAfter);
+        AnalyticsService.Instance.RecordEvent(evt);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 9. SHOP ANALYTICS
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Track shop interactions.
+    /// action: "open", "close", "item_view", "purchase_start"
+    /// </summary>
+    public void TrackShopEvent(string action, string itemId = "", float timeSpentSec = 0f)
+    {
+        if (!IsReady) return;
+        var evt = new CustomEvent(AnalyticsEvents.ShopEvent);
+        evt.Add("action", action);
+        if (!string.IsNullOrEmpty(itemId)) evt.Add("item_id", itemId);
+        if (timeSpentSec > 0f) evt.Add("time_spent_sec", Mathf.RoundToInt(timeSpentSec));
+        AnalyticsService.Instance.RecordEvent(evt);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 10. DAILY REWARD / SPIN WHEEL ANALYTICS
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Track spin wheel / daily reward events.
+    /// action: "spin", "video_spin", "claimed"
+    /// </summary>
+    public void TrackDailyReward(string action, int rewardAmount = 0, bool doubled = false)
+    {
+        if (!IsReady) return;
+        var evt = new CustomEvent(AnalyticsEvents.DailyReward);
+        evt.Add("action", action);
+        if (rewardAmount > 0) evt.Add("reward_amount", rewardAmount);
+        evt.Add("doubled", doubled);
+        AnalyticsService.Instance.RecordEvent(evt);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 11. LUDO-SPECIFIC ANALYTICS
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Track Ludo game-specific actions.
+    /// action: "dice_roll", "token_move", "token_kill", "safe_zone", "home_reached", "extra_turn"
+    /// </summary>
+    public void TrackLudoAction(string action, string playerColor, int value = 0, bool isBot = false)
+    {
+        if (!IsReady) return;
+        var evt = new CustomEvent(AnalyticsEvents.LudoAction);
+        evt.Add("action", action);
+        evt.Add("player_color", playerColor);
+        if (value > 0) evt.Add("value", value);
+        evt.Add("is_bot", isBot);
+        AnalyticsService.Instance.RecordEvent(evt);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 12. PERFORMANCE METRICS
+    // ═══════════════════════════════════════════════════════════
+
+    private IEnumerator SampleFPS()
+    {
+        while (true)
+        {
+            yield return new WaitForSeconds(5f); // Sample every 5 seconds
+            float fps = 1f / Time.unscaledDeltaTime;
+            fpsSamples.Add(fps);
+            if (fps < fpsMinThisSession) fpsMinThisSession = fps;
+        }
+    }
+
+    /// <summary>
+    /// Sends aggregated performance data once per session (called at session end).
+    /// </summary>
+    private void TrackPerformanceSnapshot()
+    {
+        if (!IsReady || fpsSamples.Count == 0) return;
+
+        float avgFps = 0f;
+        for (int i = 0; i < fpsSamples.Count; i++)
+            avgFps += fpsSamples[i];
+        avgFps /= fpsSamples.Count;
+
+        var evt = new CustomEvent(AnalyticsEvents.PerformanceEvent);
+        evt.Add("avg_fps", Mathf.RoundToInt(avgFps));
+        evt.Add("min_fps", Mathf.RoundToInt(fpsMinThisSession));
+        evt.Add("memory_mb", Mathf.RoundToInt(SystemInfo.systemMemorySize));
+        evt.Add("session_duration_sec", Mathf.RoundToInt(Time.realtimeSinceStartup - sessionStartTime));
+        AnalyticsService.Instance.RecordEvent(evt);
+
+        // Reset for next session
+        fpsSamples.Clear();
+        fpsMinThisSession = float.MaxValue;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 13. FUNNEL ANALYTICS
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Track funnel progression steps.
+    /// funnelName: "first_game", "first_purchase", "onboarding"
+    /// step: "install", "home", "play", "finish", "shop", "purchase"
+    /// </summary>
+    public void TrackFunnelStep(string funnelName, string step, int stepNumber)
+    {
+        if (!IsReady) return;
+        var evt = new CustomEvent(AnalyticsEvents.FunnelStep);
+        evt.Add("funnel_name", funnelName);
+        evt.Add("step", step);
+        evt.Add("step_number", stepNumber);
+        AnalyticsService.Instance.RecordEvent(evt);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // HELPER — Get current screen name (for other scripts)
+    // ═══════════════════════════════════════════════════════════
+
+    public string GetCurrentScreen() => currentScreen;
 }

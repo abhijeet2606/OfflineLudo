@@ -174,6 +174,10 @@ public class GoogleAdsManager : MonoBehaviour
             if (isBannerVisible) bannerView.Show();
             Debug.Log($"[Ads] Banner #{currentBannerIndex + 1} loaded successfully.");
 
+            // Analytics
+            if (GameAnalyticsManager.Instance != null)
+                GameAnalyticsManager.Instance.TrackAdEvent("banner", "loaded");
+
             // Schedule next banner rotation
             StartBannerRotationTimer();
         };
@@ -182,6 +186,10 @@ public class GoogleAdsManager : MonoBehaviour
         {
             bannerRetryCount++;
             Debug.LogWarning($"[Ads] Banner #{currentBannerIndex + 1} load failed ({bannerRetryCount}): {error}");
+
+            // Analytics
+            if (GameAnalyticsManager.Instance != null)
+                GameAnalyticsManager.Instance.TrackAdEvent("banner", "failed");
 
             // Immediately switch to the secondary banner unit ID as fallback
             currentBannerIndex = 1 - currentBannerIndex;
@@ -272,6 +280,13 @@ public class GoogleAdsManager : MonoBehaviour
             if (error != null || ad == null)
             {
                 Debug.LogWarning($"[Ads] Interstitial load failed: {error}");
+
+                // Analytics
+                if (GameAnalyticsManager.Instance != null)
+                {
+                    GameAnalyticsManager.Instance.TrackAdEvent("interstitial", "failed");
+                    GameAnalyticsManager.Instance.TrackError("ad_failure", $"Interstitial load: {error}");
+                }
                 interstitialRetryCount++;
                 float delay = Mathf.Min(Mathf.Pow(2f, interstitialRetryCount), maxRetryDelaySeconds);
                 StartCoroutine(RetryInterstitialLoad(delay));
@@ -282,6 +297,10 @@ public class GoogleAdsManager : MonoBehaviour
             interstitialAd         = ad;
             isInterstitialLoaded   = true;
             Debug.Log("[Ads] Interstitial loaded.");
+
+            // Analytics
+            if (GameAnalyticsManager.Instance != null)
+                GameAnalyticsManager.Instance.TrackAdEvent("interstitial", "loaded");
 
             ad.OnAdFullScreenContentClosed += () =>
             {
@@ -393,6 +412,10 @@ public class GoogleAdsManager : MonoBehaviour
 
         if (isInterstitialLoaded && interstitialAd != null && interstitialAd.CanShowAd())
         {
+            // Analytics
+            if (GameAnalyticsManager.Instance != null)
+                GameAnalyticsManager.Instance.TrackAdEvent("interstitial", "shown");
+
             interstitialAd.Show();
             lastInterstitialTime = Time.time;
             return;
@@ -452,6 +475,13 @@ public class GoogleAdsManager : MonoBehaviour
             if (error != null || ad == null)
             {
                 Debug.LogWarning($"[Ads] Rewarded Placement #{placementNum} load failed: {error}");
+
+                // Analytics
+                if (GameAnalyticsManager.Instance != null)
+                {
+                    GameAnalyticsManager.Instance.TrackAdEvent("rewarded", "failed", $"placement_{placementNum}");
+                    GameAnalyticsManager.Instance.TrackError("ad_failure", $"Rewarded Placement #{placementNum}: {error}");
+                }
                 rewardedRetryCount[index]++;
                 float delay = Mathf.Min(Mathf.Pow(2f, rewardedRetryCount[index]), maxRetryDelaySeconds);
                 StartCoroutine(RetryRewardedLoadPlacement(index, delay));
@@ -462,6 +492,10 @@ public class GoogleAdsManager : MonoBehaviour
             rewardedAds[index]        = ad;
             isRewardedLoaded[index]   = true;
             Debug.Log($"[Ads] Rewarded Placement #{placementNum} loaded.");
+
+            // Analytics
+            if (GameAnalyticsManager.Instance != null)
+                GameAnalyticsManager.Instance.TrackAdEvent("rewarded", "loaded", $"placement_{placementNum}");
 
             ad.OnAdFullScreenContentClosed += () =>
             {
@@ -524,6 +558,11 @@ public class GoogleAdsManager : MonoBehaviour
         if (isRewardedLoaded[index] && rewardedAds[index] != null && rewardedAds[index].CanShowAd())
         {
             Debug.Log($"[Ads] Showing Rewarded Placement #{placementNum}.");
+
+            // Analytics
+            if (GameAnalyticsManager.Instance != null)
+                GameAnalyticsManager.Instance.TrackAdEvent("rewarded", "shown", $"placement_{placementNum}");
+
             rewardedAds[index].Show(reward => { earnedRewardThisShow = true; });
             return;
         }
@@ -538,6 +577,11 @@ public class GoogleAdsManager : MonoBehaviour
 
         // 4. No ads available
         Debug.Log("[Ads] No ads available.");
+
+        // Analytics
+        if (GameAnalyticsManager.Instance != null)
+            GameAnalyticsManager.Instance.TrackAdEvent("rewarded", "no_ads_available", $"placement_{placementNum}");
+
         ShowNoAdsAvailablePopup();
         onComplete?.Invoke(false);
         pendingRewardCallback = null;
@@ -550,6 +594,11 @@ public class GoogleAdsManager : MonoBehaviour
         var cb = pendingRewardCallback;
         pendingRewardCallback = null;
         skipRewardFlag        = false;
+
+        // Analytics: Track reward completion
+        if (GameAnalyticsManager.Instance != null)
+            GameAnalyticsManager.Instance.TrackAdEvent("rewarded", result ? "completed" : "not_completed");
+
         cb.Invoke(result);
     }
 

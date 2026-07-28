@@ -71,12 +71,20 @@ public class ShopManager : MonoBehaviour
             shopPanel.SetActive(true);
         }
 
+        // Analytics: Track shop open
+        if (GameAnalyticsManager.Instance != null)
+            GameAnalyticsManager.Instance.TrackShopEvent("open");
+
         LoadShopConfig();
         SpawnProducts();
     }
 
     public void CloseShop()
     {
+        // Analytics: Track shop close
+        if (GameAnalyticsManager.Instance != null)
+            GameAnalyticsManager.Instance.TrackShopEvent("close");
+
         if (shopPanel != null)
             shopPanel.SetActive(false);
     }
@@ -257,12 +265,23 @@ public class ShopManager : MonoBehaviour
         Debug.Log($"[ShopManager] HandleCoinPackPurchaseFailed called for product: {productId}");
         pendingPurchasePack = null;
         ShowStatus("Purchase failed!");
+
+        // Analytics: Track shop purchase failure
+        if (GameAnalyticsManager.Instance != null)
+        {
+            GameAnalyticsManager.Instance.TrackShopEvent("purchase_failed", productId);
+            GameAnalyticsManager.Instance.TrackError("iap_failure", $"Shop purchase failed: {productId}");
+        }
     }
 
     private void OnPurchaseSuccess(CoinPack pack)
     {
         int totalCoins = pack.coins + pack.bonus;
         Debug.Log($"[ShopManager] OnPurchaseSuccess - giving {totalCoins} coins");
+
+        // Analytics: Track shop purchase success
+        if (GameAnalyticsManager.Instance != null)
+            GameAnalyticsManager.Instance.TrackShopEvent("purchase_success", pack.productId);
 
         if (ProgressDataManager.Instance != null)
         {

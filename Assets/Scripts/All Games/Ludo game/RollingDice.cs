@@ -160,6 +160,16 @@ public class RollingDice : MonoBehaviour
                 SpriteRenderer.sprite = number[numberGot];
                 GameManager.gm.numberOfStepsToMove = numberGot + 1;
                 
+                // Analytics: Track dice roll
+                if (GameAnalyticsManager.Instance != null)
+                {
+                    string[] colors = { "blue", "red", "green", "yellow" };
+                    int pIdx = GameManager.gm.currentPlayerIndex;
+                    string color = pIdx >= 0 && pIdx < colors.Length ? colors[pIdx] : "unknown";
+                    bool isBot = pIdx != 0; // Blue (index 0) is human in practice mode
+                    GameAnalyticsManager.Instance.TrackLudoAction("dice_roll", color, numberGot + 1, isBot);
+                }
+                
                 SpriteRenderer.gameObject.SetActive(true);
                 diceAnimation.gameObject.SetActive(false);
             }
@@ -739,6 +749,15 @@ public class RollingDice : MonoBehaviour
                 {
                     // This will trigger the ranking system if all pieces are completed
                     GameManager.gm.IsPlayerCompleted(playerIndex);
+
+                    // Analytics: Track home reached
+                    if (GameAnalyticsManager.Instance != null)
+                    {
+                        string[] colors = { "blue", "red", "green", "yellow" };
+                        string color = colors[playerIndex];
+                        bool isBot = playerIndex != 0;
+                        GameAnalyticsManager.Instance.TrackLudoAction("home_reached", color, 0, isBot);
+                    }
                 }
             }
 
@@ -748,6 +767,16 @@ public class RollingDice : MonoBehaviour
             {
                 GameManager.gm.selfDice = true;
                 GameManager.gm.transferDice = false;
+
+                // Analytics: Track extra turn
+                if (GameAnalyticsManager.Instance != null)
+                {
+                    string[] colors = { "blue", "red", "green", "yellow" };
+                    int pIdx = GameManager.gm.currentPlayerIndex;
+                    string color = pIdx >= 0 && pIdx < colors.Length ? colors[pIdx] : "unknown";
+                    bool isBot = pIdx != 0;
+                    GameAnalyticsManager.Instance.TrackLudoAction("extra_turn", color, 0, isBot);
+                }
             }
             else
             {
@@ -835,6 +864,13 @@ public class RollingDice : MonoBehaviour
         LudoGame.UIManager uiManager = FindObjectOfType<LudoGame.UIManager>();
         if (uiManager != null)
         {
+            // Analytics: Track game quit if game was in progress
+            if (GameManager.gm != null && !GameManager.gm.isGameOver)
+            {
+                if (GameAnalyticsManager.Instance != null)
+                    GameAnalyticsManager.Instance.TrackGameQuit("back_button");
+            }
+
             // If in practice mode and game is NOT over, deduct trophies as it's considered a loss
             if (GameManager.gm != null && GameManager.gm.practiceMode && !GameManager.gm.isGameOver)
             {
@@ -851,6 +887,10 @@ public class RollingDice : MonoBehaviour
             // Hide game panel and show main menu panel
             uiManager.gamePanel.SetActive(false);
             uiManager.mainPanel.SetActive(true);
+
+            // Analytics: Track screen transition back to home
+            if (GameAnalyticsManager.Instance != null)
+                GameAnalyticsManager.Instance.TrackScreenOpen("home");
         }
     }
     

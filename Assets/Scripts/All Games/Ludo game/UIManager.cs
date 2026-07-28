@@ -149,6 +149,10 @@ namespace LudoGame
             UpdateCurrencyUI();
             SetupShopButton();
             UpdateMissionNotification();
+
+            // Analytics: Track home screen as initial screen
+            if (GameAnalyticsManager.Instance != null)
+                GameAnalyticsManager.Instance.TrackScreenOpen("home");
         }
     
     private void SetupShopButton()
@@ -163,6 +167,9 @@ namespace LudoGame
     public void OpenShop()
     {
         Debug.Log("[HomeUI] Opening shop...");
+        // Analytics: Track shop screen open
+        if (GameAnalyticsManager.Instance != null)
+            GameAnalyticsManager.Instance.TrackScreenOpen("shop");
         if (shopManager != null)
         {
             shopManager.OpenShop();
@@ -395,6 +402,13 @@ namespace LudoGame
             
             // Initialize dice to blue player
             GameManager.gm.InitializeDiceToBluePlayer();
+
+            // Analytics: Track game start & screen transition
+            if (GameAnalyticsManager.Instance != null)
+            {
+                GameAnalyticsManager.Instance.TrackGameStart(playerCount, "local_multiplayer", entryFee);
+                GameAnalyticsManager.Instance.TrackScreenOpen("gameplay");
+            }
         }
         
         /// <summary>
@@ -582,6 +596,13 @@ namespace LudoGame
             
             // Initialize dice to blue player
             GameManager.gm.InitializeDiceToBluePlayer();
+
+            // Analytics: Track practice mode game start & screen transition
+            if (GameAnalyticsManager.Instance != null)
+            {
+                GameAnalyticsManager.Instance.TrackGameStart(2, "practice", GameManager.gm.currentBetAmount);
+                GameAnalyticsManager.Instance.TrackScreenOpen("gameplay");
+            }
         }
         
         /// <summary>
