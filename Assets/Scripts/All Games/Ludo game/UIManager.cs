@@ -375,6 +375,10 @@ namespace LudoGame
             // Reset practice mode when starting a regular game
             ResetPracticeMode();
 
+            // Analytics: Track play mode selection (play with friends)
+            if (GameAnalyticsManager.Instance != null)
+                GameAnalyticsManager.Instance.TrackPlayModeSelect("play_with_friends", playerCount);
+
             // Find RollingDice to reset game state
             RollingDice rollingDice = FindObjectOfType<RollingDice>();
             if (rollingDice != null)
@@ -569,6 +573,10 @@ namespace LudoGame
 
         public void OpenPracticeModeBetSelection()
         {
+            // Analytics: Track play mode selection (play with coins)
+            if (GameAnalyticsManager.Instance != null)
+                GameAnalyticsManager.Instance.TrackPlayModeSelect("play_with_coins");
+
             if (practiceBetUI != null)
             {
                 practiceBetUI.Show();

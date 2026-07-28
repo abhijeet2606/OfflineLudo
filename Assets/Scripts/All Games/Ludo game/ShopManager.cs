@@ -318,6 +318,10 @@ public class ShopManager : MonoBehaviour
 
         ShowStatus($"{totalCoins} coins received");
         Debug.Log("[ShopManager] ShowStatus called");
+
+        // Play coin sound
+        if (GameManager.gm != null && GameManager.gm.coinSoundClip != null)
+            GameManager.gm.coinSoundClip.Play();
     }
 
     private void ShowStatus(string text)

@@ -37,7 +37,8 @@ public static class AnalyticsEvents
     public const string DailyReward  = "daily_reward";
 
     // Game-Specific
-    public const string LudoAction   = "ludo_action";
+    public const string LudoAction       = "ludo_action";
+    public const string PlayModeSelect   = "play_mode_select";
 
     // Diagnostics
     public const string ErrorEvent       = "error_event";
@@ -521,6 +522,25 @@ public class GameAnalyticsManager : MonoBehaviour
         evt.Add("funnel_name", funnelName);
         evt.Add("step", step);
         evt.Add("step_number", stepNumber);
+        AnalyticsService.Instance.RecordEvent(evt);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 18. PLAY MODE SELECTION
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Track which play mode the player selected.
+    /// mode: "play_with_coins" or "play_with_friends"
+    /// playerCount: 2, 3, or 4 (for friends mode)
+    /// </summary>
+    public void TrackPlayModeSelect(string mode, int playerCount = 0)
+    {
+        if (!IsReady) return;
+        var evt = new CustomEvent(AnalyticsEvents.PlayModeSelect);
+        evt.Add("mode", mode);
+        if (playerCount > 0)
+            evt.Add("player_count", playerCount);
         AnalyticsService.Instance.RecordEvent(evt);
     }
 

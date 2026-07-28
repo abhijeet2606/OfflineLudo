@@ -232,6 +232,10 @@ public class SpinWheelManager : MonoBehaviour
         yield return new WaitForSeconds(1f);
         ShowStatus($"You won: {reward}!");
 
+        // Play coin sound
+        // if (GameManager.gm != null && GameManager.gm.coinSoundClip != null)
+        //     GameManager.gm.coinSoundClip.Play();
+
         // Analytics: Track reward claimed
         if (GameAnalyticsManager.Instance != null)
             GameAnalyticsManager.Instance.TrackDailyReward("claimed", reward);

@@ -13,6 +13,7 @@ public class GameManager : MonoBehaviour
     public int testDiceValue = -1;
     public RollingDice RollingDice;
     public AudioSource diceRollingClip, pieceMovingClip, safezoneClip, capturingClip, homeAudioClip;
+    public AudioSource coinSoundClip;
     public float stepMoveDuration = 0.25f;
     public float piecesOutDuration = 0.25f;
     public bool canPlayerMove = true;
@@ -641,6 +642,9 @@ public class GameManager : MonoBehaviour
                 // Show success status
                 ShowDoubleRewardStatus("Congrats you doubled your coins");
 
+                // Play coin sound
+                if (coinSoundClip != null) coinSoundClip.Play();
+
                 // Prevent claiming again — remove all listeners so button does nothing
                 lastWinCoinReward = 0;
                 if (doubleRewardButton != null)
@@ -764,6 +768,9 @@ public class GameManager : MonoBehaviour
                         doubleRewardButton.interactable = true;
                     
                     Debug.Log($"[GameManager] Practice Mode Win! Rewarding {coinReward} coins and {trophyReward} trophies (Bet: {currentBetAmount})");
+
+                    // Play coin sound
+                    if (coinSoundClip != null) coinSoundClip.Play();
 
                     // Analytics: Track practice mode win
                     if (GameAnalyticsManager.Instance != null)

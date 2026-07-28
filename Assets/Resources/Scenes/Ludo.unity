@@ -24103,7 +24103,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 67d955fb1439e4446b4556d09c64df62, type: 3}
+  m_Resource: {fileID: 8300000, guid: 465ade451810245cd81a39df0271b012, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1
@@ -37288,6 +37288,7 @@ MonoBehaviour:
   safezoneClip: {fileID: 1367477928}
   capturingClip: {fileID: 744341699}
   homeAudioClip: {fileID: 1063468744}
+  coinSoundClip: {fileID: 1427025942}
   stepMoveDuration: 0.2
   piecesOutDuration: 0.4
   canPlayerMove: 1
