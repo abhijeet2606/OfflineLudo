@@ -32,8 +32,16 @@ public class UGSManager : MonoBehaviour
     {
         try
         {
-            Debug.Log("[UGS] Initializing Unity Gaming Services...");
-            await UnityServices.InitializeAsync();
+            // Only initialize if not already initialized (GameAnalyticsManager may have done it first)
+            if (UnityServices.State != ServicesInitializationState.Initialized)
+            {
+                Debug.Log("[UGS] Initializing Unity Gaming Services...");
+                await UnityServices.InitializeAsync();
+            }
+            else
+            {
+                Debug.Log("[UGS] Unity Gaming Services already initialized.");
+            }
 
 #if UNITY_ANDROID
             SetupAndroidNotificationChannel();

@@ -78,8 +78,11 @@ public class GameAnalyticsManager : MonoBehaviour
     private float fpsMinThisSession = float.MaxValue;
     private Coroutine fpsSamplerCoroutine;
 
+    // ── Shutdown safety ──
+    private static bool isQuitting = false;
+
     // ── Safe recording helper ──
-    private bool IsReady => isInitialized && AnalyticsService.Instance != null;
+    private bool IsReady => isInitialized && !isQuitting && AnalyticsService.Instance != null;
 
     // ═══════════════════════════════════════════════════════════
     // LIFECYCLE
@@ -105,18 +108,19 @@ public class GameAnalyticsManager : MonoBehaviour
     {
         if (paused)
         {
-            FlushAndEndSession();
+            try { FlushAndEndSession(); } catch (Exception e) { Debug.LogWarning("[Analytics] Pause flush error: " + e.Message); }
         }
-        else if (isInitialized)
+        else if (isInitialized && !isQuitting)
         {
             // Returning from pause — treat as new session
-            BeginSession();
+            try { BeginSession(); } catch { }
         }
     }
 
     private void OnApplicationQuit()
     {
-        FlushAndEndSession();
+        isQuitting = true;
+        try { FlushAndEndSession(); } catch { }
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -129,7 +133,11 @@ public class GameAnalyticsManager : MonoBehaviour
 
         try
         {
-            await UnityServices.InitializeAsync();
+            // Only initialize if not already done (UGSManager may have done it first)
+            if (UnityServices.State != ServicesInitializationState.Initialized)
+            {
+                await UnityServices.InitializeAsync();
+            }
             AnalyticsService.Instance.StartDataCollection();
 
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
@@ -198,26 +206,42 @@ public class GameAnalyticsManager : MonoBehaviour
 
     private void FlushAndEndSession()
     {
-        if (!IsReady) return;
+        if (!isInitialized) return;
 
-        // Close current screen if open
-        if (!string.IsNullOrEmpty(currentScreen))
+        // Stop FPS sampler to prevent coroutine access during shutdown
+        if (fpsSamplerCoroutine != null)
         {
-            TrackScreenClose();
+            try { StopCoroutine(fpsSamplerCoroutine); } catch { }
+            fpsSamplerCoroutine = null;
         }
 
-        // Send performance data
-        TrackPerformanceSnapshot();
+        try
+        {
+            if (AnalyticsService.Instance == null) return;
 
-        int durationSec = Mathf.RoundToInt(Time.realtimeSinceStartup - sessionStartTime);
+            // Close current screen if open
+            if (!string.IsNullOrEmpty(currentScreen))
+            {
+                TrackScreenClose();
+            }
 
-        var evt = new CustomEvent(AnalyticsEvents.SessionEnd);
-        evt.Add("session_id", currentSessionId);
-        evt.Add("session_duration_sec", durationSec);
-        evt.Add("screens_visited", screensVisitedCount);
-        AnalyticsService.Instance.RecordEvent(evt);
+            // Send performance data
+            TrackPerformanceSnapshot();
 
-        try { AnalyticsService.Instance.Flush(); } catch { }
+            int durationSec = Mathf.RoundToInt(Time.realtimeSinceStartup - sessionStartTime);
+
+            var evt = new CustomEvent(AnalyticsEvents.SessionEnd);
+            evt.Add("session_id", currentSessionId);
+            evt.Add("session_duration_sec", durationSec);
+            evt.Add("screens_visited", screensVisitedCount);
+            AnalyticsService.Instance.RecordEvent(evt);
+
+            AnalyticsService.Instance.Flush();
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[Analytics] FlushAndEndSession error: " + e.Message);
+        }
     }
 
     // ═══════════════════════════════════════════════════════════

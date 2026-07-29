@@ -76,6 +76,7 @@ public class GoogleAdsManager : MonoBehaviour
     private Coroutine bannerRotationCoroutine;
 
     private Action<bool> pendingRewardCallback;
+    private bool isDestroyed = false;
 
     private string BANNER_ID_1;
     private string BANNER_ID_2;
@@ -170,8 +171,9 @@ public class GoogleAdsManager : MonoBehaviour
 
         bannerView.OnBannerAdLoaded += () =>
         {
+            if (isDestroyed || this == null) return;
             bannerRetryCount = 0;
-            if (isBannerVisible) bannerView.Show();
+            if (isBannerVisible) bannerView?.Show();
             Debug.Log($"[Ads] Banner #{currentBannerIndex + 1} loaded successfully.");
 
             // Analytics
@@ -184,6 +186,7 @@ public class GoogleAdsManager : MonoBehaviour
 
         bannerView.OnBannerAdLoadFailed += (LoadAdError error) =>
         {
+            if (isDestroyed || this == null) return;
             bannerRetryCount++;
             Debug.LogWarning($"[Ads] Banner #{currentBannerIndex + 1} load failed ({bannerRetryCount}): {error}");
 
@@ -196,7 +199,7 @@ public class GoogleAdsManager : MonoBehaviour
             Debug.Log($"[Ads] Falling back to Banner Unit ID #{currentBannerIndex + 1} ({GetActiveBannerId()})");
 
             float delay = Mathf.Min(Mathf.Pow(2f, bannerRetryCount), maxRetryDelaySeconds);
-            StartCoroutine(RetryBannerLoad(delay));
+            if (!isDestroyed && this != null) StartCoroutine(RetryBannerLoad(delay));
         };
     }
 
@@ -276,6 +279,7 @@ public class GoogleAdsManager : MonoBehaviour
         InterstitialAd.Load(INTERSTITIAL_ID, new AdRequest(), (ad, error) =>
         {
             interstitialLoading = false;
+            if (isDestroyed || this == null) return;
 
             if (error != null || ad == null)
             {
@@ -289,7 +293,7 @@ public class GoogleAdsManager : MonoBehaviour
                 }
                 interstitialRetryCount++;
                 float delay = Mathf.Min(Mathf.Pow(2f, interstitialRetryCount), maxRetryDelaySeconds);
-                StartCoroutine(RetryInterstitialLoad(delay));
+                if (!isDestroyed && this != null) StartCoroutine(RetryInterstitialLoad(delay));
                 return;
             }
 
@@ -304,6 +308,7 @@ public class GoogleAdsManager : MonoBehaviour
 
             ad.OnAdFullScreenContentClosed += () =>
             {
+                if (isDestroyed || this == null) return;
                 isInterstitialLoaded = false;
                 LoadInterstitialAd();
 
@@ -316,6 +321,7 @@ public class GoogleAdsManager : MonoBehaviour
 
             ad.OnAdFullScreenContentFailed += (AdError iError) =>
             {
+                if (isDestroyed || this == null) return;
                 Debug.LogWarning($"[Ads] Interstitial show failed: {iError}");
                 isInterstitialLoaded = false;
                 LoadInterstitialAd();
@@ -350,13 +356,14 @@ public class GoogleAdsManager : MonoBehaviour
         InterstitialAd.Load(INTERSTITIAL_ID_REWARDED, new AdRequest(), (ad, error) =>
         {
             interstitialRewardedLoading = false;
+            if (isDestroyed || this == null) return;
 
             if (error != null || ad == null)
             {
                 Debug.LogWarning($"[Ads] Dedicated Interstitial Rewarded load failed: {error}");
                 interstitialRewardedRetryCount++;
                 float delay = Mathf.Min(Mathf.Pow(2f, interstitialRewardedRetryCount), maxRetryDelaySeconds);
-                StartCoroutine(RetryInterstitialRewardedLoad(delay));
+                if (!isDestroyed && this != null) StartCoroutine(RetryInterstitialRewardedLoad(delay));
                 return;
             }
 
@@ -367,6 +374,7 @@ public class GoogleAdsManager : MonoBehaviour
 
             ad.OnAdFullScreenContentClosed += () =>
             {
+                if (isDestroyed || this == null) return;
                 isInterstitialRewardedLoaded = false;
                 LoadInterstitialRewardedAd();
 
@@ -379,6 +387,7 @@ public class GoogleAdsManager : MonoBehaviour
 
             ad.OnAdFullScreenContentFailed += (AdError iError) =>
             {
+                if (isDestroyed || this == null) return;
                 Debug.LogWarning($"[Ads] Dedicated Interstitial Rewarded show failed: {iError}");
                 isInterstitialRewardedLoaded = false;
                 LoadInterstitialRewardedAd();
@@ -471,6 +480,7 @@ public class GoogleAdsManager : MonoBehaviour
         RewardedAd.Load(unitId, new AdRequest(), (ad, error) =>
         {
             rewardedLoading[index] = false;
+            if (isDestroyed || this == null) return;
 
             if (error != null || ad == null)
             {
@@ -484,7 +494,7 @@ public class GoogleAdsManager : MonoBehaviour
                 }
                 rewardedRetryCount[index]++;
                 float delay = Mathf.Min(Mathf.Pow(2f, rewardedRetryCount[index]), maxRetryDelaySeconds);
-                StartCoroutine(RetryRewardedLoadPlacement(index, delay));
+                if (!isDestroyed && this != null) StartCoroutine(RetryRewardedLoadPlacement(index, delay));
                 return;
             }
 
@@ -499,6 +509,7 @@ public class GoogleAdsManager : MonoBehaviour
 
             ad.OnAdFullScreenContentClosed += () =>
             {
+                if (isDestroyed || this == null) return;
                 bool didEarn = earnedRewardThisShow;
                 earnedRewardThisShow = false;
                 isRewardedLoaded[index] = false;
@@ -508,6 +519,7 @@ public class GoogleAdsManager : MonoBehaviour
 
             ad.OnAdFullScreenContentFailed += (AdError iError) =>
             {
+                if (isDestroyed || this == null) return;
                 Debug.LogWarning($"[Ads] Rewarded Placement #{placementNum} show failed: {iError}");
                 earnedRewardThisShow = false;
                 isRewardedLoaded[index] = false;
@@ -599,6 +611,15 @@ public class GoogleAdsManager : MonoBehaviour
         if (GameAnalyticsManager.Instance != null)
             GameAnalyticsManager.Instance.TrackAdEvent("rewarded", result ? "completed" : "not_completed");
 
+        // The caller (a button/panel MonoBehaviour) may have been destroyed while the
+        // ad was on screen (e.g. user backed out mid-ad). Invoking into a destroyed
+        // Unity object throws MissingReferenceException, so skip it in that case.
+        if (cb.Target is UnityEngine.Object unityTarget && unityTarget == null)
+        {
+            Debug.LogWarning("[Ads] Reward callback target was destroyed; skipping invoke.");
+            return;
+        }
+
         cb.Invoke(result);
     }
 
@@ -624,12 +645,24 @@ public class GoogleAdsManager : MonoBehaviour
 
     private void OnDestroy()
     {
-        bannerView?.Destroy();
-        interstitialAd?.Destroy();
-        interstitialAdRewarded?.Destroy();
+        isDestroyed = true;
+        Instance = null;
+
+        // Stop all retry coroutines
+        StopAllCoroutines();
+
+        // Safely destroy ad objects
+        try { bannerView?.Destroy(); } catch { }
+        try { interstitialAd?.Destroy(); } catch { }
+        try { interstitialAdRewarded?.Destroy(); } catch { }
         for (int i = 0; i < 3; i++)
         {
-            rewardedAds[i]?.Destroy();
+            try { rewardedAds[i]?.Destroy(); } catch { }
         }
+
+        bannerView = null;
+        interstitialAd = null;
+        interstitialAdRewarded = null;
+        for (int i = 0; i < 3; i++) rewardedAds[i] = null;
     }
 }
