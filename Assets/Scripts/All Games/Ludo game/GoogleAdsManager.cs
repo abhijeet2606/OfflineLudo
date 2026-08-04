@@ -650,8 +650,6 @@ public class GoogleAdsManager : MonoBehaviour
 
         // Stop all retry coroutines
         StopAllCoroutines();
-
-        // Safely destroy ad objects
         try { bannerView?.Destroy(); } catch { }
         try { interstitialAd?.Destroy(); } catch { }
         try { interstitialAdRewarded?.Destroy(); } catch { }

@@ -187,8 +187,8 @@ public class GameAnalyticsManager : MonoBehaviour
     {
         if (!IsReady) return;
         var evt = new CustomEvent(AnalyticsEvents.FirstOpen);
-        evt.Add("game_name", Application.productName);
-        evt.Add("game_version", Application.version);
+        evt.Add("game_name",   Application.productName);
+        evt.Add("app_version", Application.version);      // renamed: was game_version (broken schema)
         AnalyticsService.Instance.RecordEvent(evt);
     }
 
@@ -196,11 +196,11 @@ public class GameAnalyticsManager : MonoBehaviour
     {
         if (!IsReady) return;
         var evt = new CustomEvent(AnalyticsEvents.SessionStart);
-        evt.Add("session_id", currentSessionId);
-        evt.Add("session_number", sessionNumber);
-        evt.Add("game_version", Application.version);
-        evt.Add("device_model", SystemInfo.deviceModel);
-        evt.Add("os_version", SystemInfo.operatingSystem);
+        evt.Add("session_id",     currentSessionId);
+        evt.Add("session_nums",    sessionNumber);              // renamed: was session_number (broken schema)
+        evt.Add("app_version",    Application.version);       // renamed: was game_version   (broken schema)
+        evt.Add("device_name",    SystemInfo.deviceModel);    // renamed: was device_model   (broken schema)
+        evt.Add("os_name",        SystemInfo.operatingSystem); // renamed: was os_version     (broken schema)
         AnalyticsService.Instance.RecordEvent(evt);
     }
 
@@ -296,8 +296,8 @@ public class GameAnalyticsManager : MonoBehaviour
     {
         if (!IsReady) return;
         var evt = new CustomEvent(AnalyticsEvents.ButtonClick);
-        evt.Add("name", buttonName);
-        evt.Add("screen", string.IsNullOrEmpty(currentScreen) ? "unknown" : currentScreen);
+        evt.Add("name",        buttonName);
+        evt.Add("screen_name", string.IsNullOrEmpty(currentScreen) ? "unknown" : currentScreen);
         AnalyticsService.Instance.RecordEvent(evt);
     }
 
@@ -333,12 +333,12 @@ public class GameAnalyticsManager : MonoBehaviour
         int durationSec = Mathf.RoundToInt(Time.realtimeSinceStartup - gameStartTime);
 
         var evt = new CustomEvent(AnalyticsEvents.GameEnd);
-        evt.Add("result", result);
-        evt.Add("mode", currentGameMode);
+        evt.Add("game_result",  result);         // renamed: was 'result' (wrong type on dashboard, can't change)
+        evt.Add("mode",         currentGameMode);
         evt.Add("duration_sec", durationSec);
         evt.Add("player_count", currentPlayerCount);
         evt.Add("coins_earned", coinsEarned);
-        evt.Add("coins_lost", coinsLost);
+        evt.Add("coins_lost",   coinsLost);
         AnalyticsService.Instance.RecordEvent(evt);
     }
 
@@ -390,10 +390,10 @@ public class GameAnalyticsManager : MonoBehaviour
     {
         if (!IsReady) return;
         var evt = new CustomEvent(AnalyticsEvents.IapPurchase);
-        evt.Add("product_id", productId);
-        evt.Add("result", success ? "success" : "failed");
+        evt.Add("product_sku", productId);              // renamed: was 'product_id' (Integer on dashboard, we send String)
+        evt.Add("iap_status",  success ? "success" : "failed"); // renamed: was 'purchase_result' (Constant schema false)
         if (!string.IsNullOrEmpty(reason)) evt.Add("reason", reason);
-        if (coinsAwarded > 0) evt.Add("coins_awarded", coinsAwarded);
+        if (coinsAwarded > 0)              evt.Add("coins_awarded", coinsAwarded);
         AnalyticsService.Instance.RecordEvent(evt);
     }
 
@@ -449,8 +449,8 @@ public class GameAnalyticsManager : MonoBehaviour
         if (!IsReady) return;
         var evt = new CustomEvent(AnalyticsEvents.ShopEvent);
         evt.Add("action", action);
-        if (!string.IsNullOrEmpty(itemId)) evt.Add("item_id", itemId);
-        if (timeSpentSec > 0f) evt.Add("time_spent_sec", Mathf.RoundToInt(timeSpentSec));
+        if (!string.IsNullOrEmpty(itemId)) evt.Add("shop_item", itemId);     // renamed: was 'item_id' (Constant schema false)
+        if (timeSpentSec > 0f)             evt.Add("time_spent_sec", Mathf.RoundToInt(timeSpentSec));
         AnalyticsService.Instance.RecordEvent(evt);
     }
 

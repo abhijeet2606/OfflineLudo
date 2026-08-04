@@ -97,7 +97,7 @@ public class UGSManager : MonoBehaviour
             }
             else
             {
-                Debug.LogWarning("[UGS] Token is empty – check platform setup");
+                Debug.LogWarning("[UGS] Token is empty check platform setup");
             }
         }
         catch (Exception e)
