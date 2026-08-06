@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using LudoGame; // Required for PracticeModeBetUI.DifficultyMode
 
 public class RollingDice : MonoBehaviour
 {
@@ -289,7 +290,15 @@ public class RollingDice : MonoBehaviour
             noSixStreak = 0;
         }
 
-        int neededValue = LudoBotAI.GetPreferredDiceValue(GameManager.gm, pathMain, myPieces, myPath);
+        LudoBotAI.BotDifficulty rollDiff = GameManager.gm != null
+            ? GameManager.gm.currentDifficulty switch
+            {
+                PracticeModeBetUI.DifficultyMode.Easy => LudoBotAI.BotDifficulty.Easy,
+                PracticeModeBetUI.DifficultyMode.Hard => LudoBotAI.BotDifficulty.Hard,
+                _                                     => LudoBotAI.BotDifficulty.Medium
+            }
+            : LudoBotAI.BotDifficulty.Medium;
+        int neededValue = LudoBotAI.GetPreferredDiceValue(GameManager.gm, pathMain, myPieces, myPath, rollDiff);
         int roll = (neededValue >= 1 && neededValue <= maxFaces && Random.value < 0.22f)
             ? neededValue - 1
             : Random.Range(0, maxFaces);

@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.Networking;
 using System.Linq;
 using UnityEngine.UI;
+using LudoGame; // Required for PracticeModeBetUI.DifficultyMode
 
 public class GameManager : MonoBehaviour
 {
@@ -238,7 +239,8 @@ public class GameManager : MonoBehaviour
     }
 
     public bool practiceMode = false;
-    public int currentBetAmount = 0;
+    public int  currentBetAmount  = 0;
+    public PracticeModeBetUI.DifficultyMode currentDifficulty = PracticeModeBetUI.DifficultyMode.Medium;
 
     private void Update()
     {
@@ -308,7 +310,15 @@ public class GameManager : MonoBehaviour
         // Priority order (see LudoBotAI.DecideMove): escape a threatened piece > capture
         // an opponent > secure a piece on a safe square > bring a new piece out on a 6 >
         // otherwise advance whichever movable piece has made the most progress.
-        LudoBotAI.BotMoveDecision decision = LudoBotAI.DecideMove(this, aiPathMain, aiPieces, aiPath, diceValue);
+        // Map PracticeModeBetUI difficulty to LudoBotAI.BotDifficulty
+        LudoBotAI.BotDifficulty botDiff = currentDifficulty switch
+        {
+            PracticeModeBetUI.DifficultyMode.Easy => LudoBotAI.BotDifficulty.Easy,
+            PracticeModeBetUI.DifficultyMode.Hard => LudoBotAI.BotDifficulty.Hard,
+            _                                     => LudoBotAI.BotDifficulty.Medium
+        };
+        LudoBotAI.BotMoveDecision decision = LudoBotAI.DecideMove(this, aiPathMain, aiPieces, aiPath, diceValue, botDiff);
+
 
         if (decision.ReleaseBaseIndex >= 0)
         {
@@ -751,9 +761,14 @@ public class GameManager : MonoBehaviour
                     int trophyReward = UnityEngine.Random.Range(10, 16);
                     ProgressDataManager.Instance.AddTrophies(trophyReward);
                     
-                    // Reward the player with coins (Double the bet)
-                    // The user confirmed that in practice mode they will surely play with coins
-                    int coinReward = currentBetAmount * 2;
+                    // Reward the player with coins based on selected difficulty multiplier
+                    float multiplier = currentDifficulty switch
+                    {
+                        PracticeModeBetUI.DifficultyMode.Easy => 1.8f,
+                        PracticeModeBetUI.DifficultyMode.Hard => 2.5f,
+                        _                                     => 2.0f   // Medium (default)
+                    };
+                    int coinReward = Mathf.RoundToInt(currentBetAmount * multiplier);
                     ProgressDataManager.Instance.AddCoins(coinReward);
                     
                     // Store reward for 2x button and show win amount

@@ -16,6 +16,9 @@ public static class LudoBotAI
     private const int CommonRingLength = 52;
     private const int MaxDiceValue = 6;
 
+    // ── Difficulty ────────────────────────────────────────────────
+    public enum BotDifficulty { Easy, Medium, Hard }
+
     public class BotMoveDecision
     {
         public PlayerPieces PieceToMove;
@@ -73,52 +76,145 @@ public static class LudoBotAI
     // Priority order: escape a piece under threat > capture an opponent > secure a piece
     // on a safe square > bring a new piece out of base on a 6 > otherwise advance whichever
     // movable piece has made the most progress.
-    public static BotMoveDecision DecideMove(GameManager gm, PathMain pathMain, PlayerPieces[] ownPieces, PathPoint[] ownPath, int diceValue)
+    // Route by difficulty ─────────────────────────────────────────
+    public static BotMoveDecision DecideMove(GameManager gm, PathMain pathMain,
+        PlayerPieces[] ownPieces, PathPoint[] ownPath, int diceValue,
+        BotDifficulty difficulty = BotDifficulty.Medium)
     {
         var decision = new BotMoveDecision();
         if (ownPieces == null || ownPath == null || diceValue <= 0) return decision;
-
-        var opponents = GetOpponentPieces(gm, ownPieces);
-
-        var movable = new List<PlayerPieces>();
-        foreach (var piece in ownPieces)
+        switch (difficulty)
         {
-            if (piece != null && piece.isReady && !piece.isCompleted &&
-                gm.isPathPointAbleToMove(diceValue, piece.numberOfStepToAlreadyMoved, ownPath) &&
-                piece.numberOfStepToAlreadyMoved + diceValue <= ownPath.Length)
-            {
-                movable.Add(piece);
-            }
+            case BotDifficulty.Easy: return DecideMoveEasy(gm, pathMain, ownPieces, ownPath, diceValue);
+            case BotDifficulty.Hard: return DecideMoveHard(gm, pathMain, ownPieces, ownPath, diceValue);
+            default:                 return DecideMoveMedium(gm, pathMain, ownPieces, ownPath, diceValue);
+        }
+    }
+
+    // EASY: passive, random fallback ─────────────────────────────
+    private static BotMoveDecision DecideMoveEasy(GameManager gm, PathMain pathMain,
+        PlayerPieces[] ownPieces, PathPoint[] ownPath, int diceValue)
+    {
+        var decision  = new BotMoveDecision();
+        var opponents = GetOpponentPieces(gm, ownPieces);
+        var movable   = BuildMovableList(gm, ownPieces, ownPath, diceValue);
+
+        if (Random.value < 0.5f) // 50% chance to even try escaping
+        {
+            var escape = FindEscapeMove(pathMain, ownPath, movable, opponents, diceValue);
+            if (escape != null) { decision.PieceToMove = escape; return decision; }
         }
 
-        PlayerPieces escapePiece = FindEscapeMove(pathMain, ownPath, movable, opponents, diceValue);
-        if (escapePiece != null) { decision.PieceToMove = escapePiece; return decision; }
+        if (diceValue == 6 && Random.value < 0.6f) // 60% chance to release on 6
+            for (int i = 0; i < ownPieces.Length; i++)
+                if (ownPieces[i] != null && !ownPieces[i].isReady && !ownPieces[i].isCompleted)
+                { decision.ReleaseBaseIndex = i; return decision; }
 
-        PlayerPieces capturePiece = FindCaptureMove(ownPath, movable, opponents, diceValue);
-        if (capturePiece != null) { decision.PieceToMove = capturePiece; return decision; }
+        if (movable.Count > 0)
+            decision.PieceToMove = movable[Random.Range(0, movable.Count)]; // random fallback
+        return decision;
+    }
 
-        PlayerPieces securePiece = FindSecureMove(ownPath, movable, diceValue);
-        if (securePiece != null) { decision.PieceToMove = securePiece; return decision; }
+    // MEDIUM: original smart logic (unchanged) ───────────────────
+    private static BotMoveDecision DecideMoveMedium(GameManager gm, PathMain pathMain,
+        PlayerPieces[] ownPieces, PathPoint[] ownPath, int diceValue)
+    {
+        var decision  = new BotMoveDecision();
+        var opponents = GetOpponentPieces(gm, ownPieces);
+        var movable   = BuildMovableList(gm, ownPieces, ownPath, diceValue);
+
+        var escape  = FindEscapeMove(pathMain, ownPath, movable, opponents, diceValue);
+        if (escape  != null) { decision.PieceToMove = escape;  return decision; }
+
+        var capture = FindCaptureMove(ownPath, movable, opponents, diceValue);
+        if (capture != null) { decision.PieceToMove = capture; return decision; }
+
+        var secure  = FindSecureMove(ownPath, movable, diceValue);
+        if (secure  != null) { decision.PieceToMove = secure;  return decision; }
 
         if (diceValue == 6)
-        {
             for (int i = 0; i < ownPieces.Length; i++)
-            {
                 if (ownPieces[i] != null && !ownPieces[i].isReady && !ownPieces[i].isCompleted)
-                {
-                    decision.ReleaseBaseIndex = i;
-                    return decision;
-                }
-            }
-        }
+                { decision.ReleaseBaseIndex = i; return decision; }
 
         if (movable.Count > 0)
         {
             movable.Sort((a, b) => b.numberOfStepToAlreadyMoved.CompareTo(a.numberOfStepToAlreadyMoved));
             decision.PieceToMove = movable[0];
         }
-
         return decision;
+    }
+
+    // HARD: kill-first, release on 6 to kill intruders ──────────
+    private static BotMoveDecision DecideMoveHard(GameManager gm, PathMain pathMain,
+        PlayerPieces[] ownPieces, PathPoint[] ownPath, int diceValue)
+    {
+        var decision  = new BotMoveDecision();
+        var opponents = GetOpponentPieces(gm, ownPieces);
+        var movable   = BuildMovableList(gm, ownPieces, ownPath, diceValue);
+
+        // 1. Kill — 100% committed if any opponent is exactly reachable
+        var capture = FindCaptureMove(ownPath, movable, opponents, diceValue);
+        if (capture != null) { decision.PieceToMove = capture; return decision; }
+
+        // 2. Always release on 6 to threaten intruders near base
+        if (diceValue == 6)
+            for (int i = 0; i < ownPieces.Length; i++)
+                if (ownPieces[i] != null && !ownPieces[i].isReady && !ownPieces[i].isCompleted)
+                { decision.ReleaseBaseIndex = i; return decision; }
+
+        // 3. Escape only if 1 step from death
+        var urgentEscape = FindUrgentEscape(pathMain, ownPath, movable, opponents, diceValue, maxOpponentSteps: 1);
+        if (urgentEscape != null) { decision.PieceToMove = urgentEscape; return decision; }
+
+        // 4. Secure on safe zone
+        var secure = FindSecureMove(ownPath, movable, diceValue);
+        if (secure != null) { decision.PieceToMove = secure; return decision; }
+
+        // 5. Advance most-progressed piece
+        if (movable.Count > 0)
+        {
+            movable.Sort((a, b) => b.numberOfStepToAlreadyMoved.CompareTo(a.numberOfStepToAlreadyMoved));
+            decision.PieceToMove = movable[0];
+        }
+        return decision;
+    }
+
+    // Shared movable-list builder ────────────────────────────────
+    private static List<PlayerPieces> BuildMovableList(GameManager gm,
+        PlayerPieces[] ownPieces, PathPoint[] ownPath, int diceValue)
+    {
+        var list = new List<PlayerPieces>();
+        foreach (var piece in ownPieces)
+            if (piece != null && piece.isReady && !piece.isCompleted &&
+                gm.isPathPointAbleToMove(diceValue, piece.numberOfStepToAlreadyMoved, ownPath) &&
+                piece.numberOfStepToAlreadyMoved + diceValue <= ownPath.Length)
+                list.Add(piece);
+        return list;
+    }
+
+    // Hard-only: escape only when an opponent is within maxOpponentSteps
+    private static PlayerPieces FindUrgentEscape(PathMain pathMain, PathPoint[] ownPath,
+        List<PlayerPieces> movable, List<PlayerPieces> opponents, int diceValue, int maxOpponentSteps)
+    {
+        if (opponents.Count == 0) return null;
+        foreach (var piece in movable)
+        {
+            int myRing = GetCommonRingIndex(pathMain, piece);
+            if (myRing < 0) continue;
+            bool danger = opponents.Any(opp => {
+                int s = GetStepsToReach(GetCommonRingIndex(pathMain, opp), myRing);
+                return s > 0 && s <= maxOpponentSteps;
+            });
+            if (!danger) continue;
+            int destIndex = piece.numberOfStepToAlreadyMoved + diceValue - 1;
+            if (destIndex < 0 || destIndex >= ownPath.Length) continue;
+            PathPoint dest = ownPath[destIndex];
+            bool safe = dest.IsSafeZone();
+            if (!safe) { int dr = GetCommonRingIndex(pathMain, dest); safe = dr >= 0 && opponents.All(o => GetStepsToReach(GetCommonRingIndex(pathMain, o), dr) < 0); }
+            if (safe) return piece;
+        }
+        return null;
     }
 
     // A movable piece is "under threat" if some opponent piece is within a single roll
@@ -213,11 +309,52 @@ public static class LudoBotAI
     // threatened piece or capture an opponent piece this turn - the "needed" number the
     // caller should bias toward. Returns -1 if no such number exists. Escape need always
     // outranks capture need, matching DecideMove's own priority order.
-    public static int GetPreferredDiceValue(GameManager gm, PathMain pathMain, PlayerPieces[] ownPieces, PathPoint[] ownPath)
+    public static int GetPreferredDiceValue(GameManager gm, PathMain pathMain,
+        PlayerPieces[] ownPieces, PathPoint[] ownPath,
+        BotDifficulty difficulty = BotDifficulty.Medium)
     {
         if (ownPieces == null || ownPath == null) return -1;
+
+        // Easy: no dice bias at all
+        if (difficulty == BotDifficulty.Easy) return -1;
+
         var opponents = GetOpponentPieces(gm, ownPieces);
         if (opponents.Count == 0) return -1;
+
+        // Hard: bias 6 when opponent is near bot's base and bot has pieces in base
+        if (difficulty == BotDifficulty.Hard)
+        {
+            bool botHasPiecesInBase = ownPieces.Any(p => p != null && !p.isReady && !p.isCompleted);
+            if (botHasPiecesInBase)
+            {
+                foreach (var opp in opponents)
+                {
+                    int oppRing = GetCommonRingIndex(pathMain, opp);
+                    if (oppRing < 0) continue;
+                    for (int step = 0; step < Mathf.Min(6, ownPath.Length); step++)
+                    {
+                        int pr = GetCommonRingIndex(pathMain, ownPath[step]);
+                        if (pr >= 0 && GetStepsToReach(oppRing, pr) > 0) return 6;
+                    }
+                }
+            }
+            // Hard: then try capture roll before escape
+            foreach (var piece in ownPieces)
+            {
+                if (piece == null || !piece.isReady || piece.isCompleted) continue;
+                int myRing = GetCommonRingIndex(pathMain, piece);
+                if (myRing < 0) continue;
+                foreach (var opp in opponents)
+                {
+                    int steps = GetStepsToReach(myRing, GetCommonRingIndex(pathMain, opp));
+                    if (steps <= 0) continue;
+                    int di = piece.numberOfStepToAlreadyMoved + steps - 1;
+                    if (di < 0 || di >= ownPath.Length || ownPath[di].IsSafeZone()) continue;
+                    return steps;
+                }
+            }
+        }
+
 
         int bestEscapeRoll = -1;
         int bestEscapeUrgency = int.MaxValue;

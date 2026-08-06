@@ -31,6 +31,8 @@ namespace LudoGame
         
         [Header("Win Reward UI")]
         public Text winAmountText; // Text on win panel showing "You won X!"
+        public Text difficultyText; // Text on game board showing current difficulty (Easy/Medium/Hard)
+
         public Button doubleRewardButton; // The 2x button
         public GameObject doubleRewardPanel; // Parent of the 2x button (to show/hide)
         public GameObject doubleRewardStatusPanel; // Status panel shown after 2x attempt
@@ -595,6 +597,19 @@ namespace LudoGame
             gamePanel.SetActive(true);
             ConfigureBoardForPlayers(2);
             GameManager.gm.practiceMode = true;
+
+            // Show selected difficulty on the game board
+            if (difficultyText != null)
+            {
+                string modeLabel = GameManager.gm.currentDifficulty switch
+                {
+                    PracticeModeBetUI.DifficultyMode.Easy => "Easy",
+                    PracticeModeBetUI.DifficultyMode.Hard => "Hard",
+                    _                                     => "Medium"
+                };
+                difficultyText.text = modeLabel;
+                difficultyText.gameObject.SetActive(true);
+            }
             
             // Initialize the ranking system for practice mode
             InitializeRankingSystem();
@@ -621,6 +636,8 @@ namespace LudoGame
             // Ensure practice mode is turned off when starting a regular game
             GameManager.gm.practiceMode = false;
             GameManager.gm.currentBetAmount = 0;
+            // Hide difficulty label for regular multiplayer games
+            if (difficultyText != null) difficultyText.gameObject.SetActive(false);
         }
         public void quit()
         {
