@@ -241,6 +241,7 @@ public class GameManager : MonoBehaviour
     public bool practiceMode = false;
     public int  currentBetAmount  = 0;
     public PracticeModeBetUI.DifficultyMode currentDifficulty = PracticeModeBetUI.DifficultyMode.Medium;
+    public bool rewardMultiplierActive = false; // Set to true when user watches 2x rewarded ad
 
     private void Update()
     {
@@ -768,6 +769,7 @@ public class GameManager : MonoBehaviour
                         PracticeModeBetUI.DifficultyMode.Hard => 2.5f,
                         _                                     => 2.0f   // Medium (default)
                     };
+                    if (rewardMultiplierActive) multiplier *= 2f; // 2x rewarded ad boost
                     int coinReward = Mathf.RoundToInt(currentBetAmount * multiplier);
                     ProgressDataManager.Instance.AddCoins(coinReward);
                     

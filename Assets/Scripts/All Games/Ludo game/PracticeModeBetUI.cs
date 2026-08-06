@@ -13,6 +13,9 @@ namespace LudoGame
         private const float MediumMultiplier = 2.0f;
         private const float HardMultiplier   = 2.5f;
 
+        // Whether the user watched a 2x rewarded ad before starting
+        private bool rewardMultiplierActive = false;
+
         [HideInInspector]
         public DifficultyMode selectedMode = DifficultyMode.Medium;
 
@@ -41,6 +44,7 @@ namespace LudoGame
         public Button plusButton;
         public Button minusButton;
         public Button playButton;
+        public Button rewardedMultiplierPlayButton; // "Get 2x Rewards" button
 
         [Header("Status Panel")]
         public GameObject adsStatusPanel;
@@ -67,6 +71,8 @@ namespace LudoGame
             if (plusButton  != null) plusButton.onClick.AddListener(IncreaseBet);
             if (minusButton != null) minusButton.onClick.AddListener(DecreaseBet);
             if (playButton  != null) playButton.onClick.AddListener(OnPlayPressed);
+            if (rewardedMultiplierPlayButton != null)
+                rewardedMultiplierPlayButton.onClick.AddListener(OnRewardedMultiplierPressed);
 
             // Difficulty mode buttons
             if (easyButton   != null) easyButton.onClick.AddListener(SelectEasy);
@@ -88,6 +94,7 @@ namespace LudoGame
             if (betPanel != null)
             {
                 betPanel.SetActive(true);
+                rewardMultiplierActive = false; // reset 2x state each time panel opens
                 UpdateBetUI();
             }
         }
@@ -163,20 +170,21 @@ namespace LudoGame
         private void UpdateBetUI()
         {
             int fee = availableBets[currentBetIndex];
+            float boost = rewardMultiplierActive ? 2f : 1f;
 
             // Entry fee display
             if (entryFeeText != null)
                 entryFeeText.text = "" + fee.ToString("N0");
 
-            // Win amount per card — each always shows its own multiplier
+            // Win amount per card — apply 2x boost if rewarded ad was watched
             if (easyWinText   != null)
-                easyWinText.text   = Mathf.RoundToInt(fee * EasyMultiplier).ToString("N0");
+                easyWinText.text   = Mathf.RoundToInt(fee * EasyMultiplier   * boost).ToString("N0");
 
             if (mediumWinText != null)
-                mediumWinText.text = Mathf.RoundToInt(fee * MediumMultiplier).ToString("N0");
+                mediumWinText.text = Mathf.RoundToInt(fee * MediumMultiplier * boost).ToString("N0");
 
             if (hardWinText   != null)
-                hardWinText.text   = Mathf.RoundToInt(fee * HardMultiplier).ToString("N0");
+                hardWinText.text   = Mathf.RoundToInt(fee * HardMultiplier   * boost).ToString("N0");
         }
 
         // ─────────────────────────────────────────────────────────
@@ -193,29 +201,91 @@ namespace LudoGame
 
             if (progress.TrySpendCoins(selectedBet, out error))
             {
-                // Pass both bet amount AND selected difficulty to GameManager
+                // Pass bet amount, difficulty, and 2x flag to GameManager
                 if (GameManager.gm != null)
                 {
-                    GameManager.gm.currentBetAmount  = selectedBet;
-                    GameManager.gm.currentDifficulty = selectedMode;
+                    GameManager.gm.currentBetAmount      = selectedBet;
+                    GameManager.gm.currentDifficulty     = selectedMode;
+                    GameManager.gm.rewardMultiplierActive = rewardMultiplierActive;
                 }
 
                 Hide();
 
                 if (uiManager == null) uiManager = GetComponentInParent<UIManager>();
                 if (uiManager != null)
-                {
                     uiManager.PlayPracticeMode();
-                }
                 else
-                {
                     Debug.LogError("[PracticeModeBetUI] UIManager not found in parents!");
-                }
             }
             else
             {
                 Debug.LogWarning("Cannot start practice mode: " + error);
                 ShowStatus("Not enough coins!");
+            }
+        }
+
+        // ─────────────────────────────────────────────────────────
+        // GET 2x REWARDS BUTTON
+        // ─────────────────────────────────────────────────────────
+
+        private void OnRewardedMultiplierPressed()
+        {
+            if (GoogleAdsManager.Instance == null)
+            {
+                ShowStatus("Ads not available right now.");
+                return;
+            }
+
+            GoogleAdsManager.Instance.ShowRewardedAd(success =>
+            {
+                if (success)
+                {
+                    rewardMultiplierActive = true;
+                    UpdateBetUI(); // refresh all win texts to show 2x values
+                    ShowStatus("Congrats! You've doubled your winning amount!");
+
+                    // Start the game after a short delay so the user can read the status
+                    StartCoroutine(StartGameAfterDelay(panelDisplayTime));
+                }
+                else
+                {
+                    ShowStatus("Ad not completed. Watch the full ad to get 2x rewards!");
+                }
+            });
+        }
+
+        private System.Collections.IEnumerator StartGameAfterDelay(float delay)
+        {
+            yield return new WaitForSeconds(delay);
+
+            int selectedBet = availableBets[currentBetIndex];
+
+            string error;
+            var progress = ProgressDataManager.Instance;
+            if (progress == null) progress = ProgressDataManager.EnsureInstance();
+
+            if (progress.TrySpendCoins(selectedBet, out error))
+            {
+                if (GameManager.gm != null)
+                {
+                    GameManager.gm.currentBetAmount      = selectedBet;
+                    GameManager.gm.currentDifficulty     = selectedMode;
+                    GameManager.gm.rewardMultiplierActive = true;
+                }
+
+                Hide();
+
+                if (uiManager == null) uiManager = GetComponentInParent<UIManager>();
+                if (uiManager != null)
+                    uiManager.PlayPracticeMode();
+                else
+                    Debug.LogError("[PracticeModeBetUI] UIManager not found in parents!");
+            }
+            else
+            {
+                ShowStatus("Not enough coins!");
+                rewardMultiplierActive = false;
+                UpdateBetUI();
             }
         }
 
