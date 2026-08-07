@@ -46,7 +46,15 @@ public class RollingDice : MonoBehaviour
         {
             return;
         }
-        
+
+        // "GET 6" rewarded ad: force the roll value to 6
+        if (GameManager.gm.forceSixOnNextRoll)
+        {
+            GameManager.gm.forceSixOnNextRoll = false;
+            RollDiceWithManualValue(6);
+            return;
+        }
+
         RollDiceWithManualValue(GameManager.gm.testDiceValue);
     }
 
@@ -56,7 +64,15 @@ public class RollingDice : MonoBehaviour
         {
             return;
         }
-        
+
+        // "GET 6" rewarded ad: force the roll value to 6
+        if (GameManager.gm.forceSixOnNextRoll)
+        {
+            GameManager.gm.forceSixOnNextRoll = false;
+            RollDiceWithManualValue(6);
+            return;
+        }
+
         RollDiceWithManualValue(GameManager.gm.testDiceValue);
     }
 
@@ -160,7 +176,10 @@ public class RollingDice : MonoBehaviour
                 }
                 SpriteRenderer.sprite = number[numberGot];
                 GameManager.gm.numberOfStepsToMove = numberGot + 1;
-                
+
+                // Count every dice roll for the GET 6 button (human player only)
+                GetSixButtonController.ReportDiceRolled(GameManager.gm.currentPlayerIndex);
+
                 // Analytics: Track dice roll
                 if (GameAnalyticsManager.Instance != null)
                 {
@@ -799,6 +818,7 @@ public class RollingDice : MonoBehaviour
         
         GameManager.gm.numberOfStepsToMove = 0;
         GameManager.gm.canPlayerMove = true;
+
         GameManager.gm.rollingDiceManager();
         if (movePlayerPieces != null)
         {

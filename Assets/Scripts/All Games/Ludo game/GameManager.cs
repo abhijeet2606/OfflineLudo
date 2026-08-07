@@ -242,6 +242,7 @@ public class GameManager : MonoBehaviour
     public int  currentBetAmount  = 0;
     public PracticeModeBetUI.DifficultyMode currentDifficulty = PracticeModeBetUI.DifficultyMode.Medium;
     public bool rewardMultiplierActive = false; // Set to true when user watches 2x rewarded ad
+    public bool forceSixOnNextRoll     = false; // Set to true when user watches "GET 6" rewarded ad
 
     private void Update()
     {
