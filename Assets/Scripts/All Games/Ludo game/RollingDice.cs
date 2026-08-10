@@ -912,7 +912,10 @@ public class RollingDice : MonoBehaviour
             // Reset all game pieces and state before returning to main menu
             ResetAllGamePieces();
             ResetGameState();
-            
+
+            // Reset GET 6 roll counters for all players
+            GetSixButtonController.ResetAllCounters();
+
             // Hide game panel and show main menu panel
             uiManager.gamePanel.SetActive(false);
             uiManager.mainPanel.SetActive(true);

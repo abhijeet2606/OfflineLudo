@@ -40,6 +40,7 @@ public class GetSixButtonController : MonoBehaviour
     private int  rollsMade = 0;
     private bool isReady   => rollsMade >= rollsRequired;
     private bool isWaitingForAd = false; // prevent double-tap
+    private bool isVisible = false;      // controlled by SetupVisibility; starts hidden
 
     // ── Static registry — keyed by playerIndex ────────────────────────────
 
@@ -74,11 +75,34 @@ public class GetSixButtonController : MonoBehaviour
     /// <summary>Call ReportMoveMade if you still want to keep old hook (no-op now).</summary>
     public static void ReportMoveMade(int forPlayer) { /* replaced by ReportDiceRolled */ }
 
-    /// <summary>Reset a player's counter (e.g. at game start).</summary>
+    /// <summary>Reset a single player's counter.</summary>
     public static void ResetCounter(int forPlayer)
     {
         if (forPlayer >= 0 && forPlayer < s_registry.Length)
             s_registry[forPlayer]?.DoReset();
+    }
+
+    /// <summary>Reset ALL players' counters. Call when quitting a game.</summary>
+    public static void ResetAllCounters()
+    {
+        for (int i = 0; i < s_registry.Length; i++)
+            s_registry[i]?.DoReset();
+    }
+
+    /// <summary>
+    /// Refresh visibility of all registered GET 6 buttons.
+    /// Each button checks whether its own player's pieces are active in the scene.
+    /// In practice mode, bots (index != 0) are always hidden.
+    /// Call after ConfigureBoardForPlayers() and after setting practiceMode.
+    /// </summary>
+    public static void RefreshAll()
+    {
+        for (int i = 0; i < s_registry.Length; i++)
+        {
+            var ctrl = s_registry[i];
+            if (ctrl == null) continue;
+            ctrl.RefreshVisibility();
+        }
     }
 
     // ── Internal logic ────────────────────────────────────────────────────
@@ -96,6 +120,50 @@ public class GetSixButtonController : MonoBehaviour
     {
         rollsMade      = 0;
         isWaitingForAd = false;
+        UpdateVisuals();
+    }
+
+    /// <summary>Check piece activity and show/hide this button accordingly.</summary>
+    private void RefreshVisibility()
+    {
+        // In practice mode only Blue (human, index 0) gets the button — bots don't
+        if (GameManager.gm != null && GameManager.gm.practiceMode && playerIndex != 0)
+        {
+            SetVisible(false);
+            DoReset();
+            return;
+        }
+
+        bool shouldShow = ArePiecesActive();
+        SetVisible(shouldShow);
+        if (!shouldShow) DoReset();
+    }
+
+    /// <summary>Returns true if this player's pieces are active in the scene.</summary>
+    private bool ArePiecesActive()
+    {
+        if (GameManager.gm == null) return false;
+
+        PlayerPieces[] pieces = playerIndex switch
+        {
+            0 => GameManager.gm.bluePlayerPieces,
+            1 => GameManager.gm.redPlayerPieces,
+            2 => GameManager.gm.greenPlayerPieces,
+            3 => GameManager.gm.yellowPlayerPieces,
+            _ => null
+        };
+
+        // Active = at least the first piece exists and is active in the hierarchy
+        return pieces != null && pieces.Length > 0
+               && pieces[0] != null
+               && pieces[0].gameObject.activeInHierarchy;
+    }
+
+    /// <summary>Show or hide visuals without touching GameObject.SetActive,
+    /// so this instance stays in s_registry across game mode switches.</summary>
+    private void SetVisible(bool visible)
+    {
+        isVisible = visible;
         UpdateVisuals();
     }
 
@@ -182,13 +250,23 @@ public class GetSixButtonController : MonoBehaviour
 
     private void UpdateVisuals()
     {
+        // Counter text
         if (counterText != null)
+        {
+            counterText.gameObject.SetActive(isVisible);
             counterText.text = $"{Mathf.Min(rollsMade, rollsRequired)}/{rollsRequired}";
+        }
 
+        // Button sprite
         if (buttonSprite != null)
-            buttonSprite.color = isReady ? readyColor : chargingColor;
+        {
+            buttonSprite.enabled = isVisible;
+            if (isVisible)
+                buttonSprite.color = isReady ? readyColor : chargingColor;
+        }
 
-        SetColliderEnabled(isReady);
+        // Collider only active when visible AND charged
+        SetColliderEnabled(isVisible && isReady);
     }
 
     private void SetColliderEnabled(bool enabled)

@@ -496,7 +496,6 @@ namespace LudoGame
         public void ConfigureBoardForPlayers(int playerCount)
         {
             // First, reset all player pieces to their active state
-            // This ensures we start from a clean state regardless of previous game configuration
             ResetAllPlayerPieces();
             
             // By default, assume a 4-player game and deactivate some based on the playerCount
@@ -506,7 +505,6 @@ namespace LudoGame
                     // For 2-player game, ensure Blue and Green are active, hide Red and Yellow
                     redPieces.SetActive(false);
                     yellowPieces.SetActive(false);
-                    // Hide all pieces associated with the GameManager for this color
                     hidePlayer(GameManager.gm.redPlayerPieces);
                     hidePlayer(GameManager.gm.yellowPlayerPieces);
                     break;
@@ -519,6 +517,10 @@ namespace LudoGame
                     // All players are active by default.
                     break;
             }
+
+            // Refresh GET 6 button visibility to match active pieces (regular game only).
+            if (!GameManager.gm.practiceMode)
+                GetSixButtonController.RefreshAll();
         }
         
         /// <summary>
@@ -597,6 +599,9 @@ namespace LudoGame
             gamePanel.SetActive(true);
             ConfigureBoardForPlayers(2);
             GameManager.gm.practiceMode = true;
+
+            // Refresh visibility - bots (index 1,2,3) won't show the button in practice mode
+            GetSixButtonController.RefreshAll();
 
             // Show selected difficulty on the game board
             if (difficultyText != null)
