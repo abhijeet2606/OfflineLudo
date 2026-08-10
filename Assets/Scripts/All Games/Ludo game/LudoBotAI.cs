@@ -2,15 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-// Colour-agnostic move-selection and threat/capture analysis, shared by the AI bot
-// (GameManager.AutomatedAIBotTurn) and the dice-bias logic (RollingDice.rolling).
-//
-// Distance between any two pieces - regardless of colour - is measured along
-// PathMain.commonPath, the single 52-square shared ring every colour's path is a
-// rotated slice of (see PathMain.bluePath/redPath/greenPath/yellowPath, which all
-// reference the same PathPoint objects for their shared squares). A piece that has
-// already turned off into its own private home stretch has no commonPath index and
-// is therefore correctly treated as unreachable by opponents.
+// AI move-selection and threat/capture analysis using shared ring distance.
 public static class LudoBotAI
 {
     private const int CommonRingLength = 52;
@@ -43,8 +35,7 @@ public static class LudoBotAI
         return -1;
     }
 
-    // Dice value `fromRingIndex` would need to land exactly on `toRingIndex`, or -1 if
-    // that's not reachable with a single roll (out of 1-6 range, or either isn't on the ring).
+    // Calculate required dice steps to reach target index.
     private static int GetStepsToReach(int fromRingIndex, int toRingIndex)
     {
         if (fromRingIndex < 0 || toRingIndex < 0) return -1;
@@ -61,7 +52,7 @@ public static class LudoBotAI
             if (colourPieces == null || colourPieces == ownPieces) continue;
             foreach (var piece in colourPieces)
             {
-                // Inactive colours (e.g. Red/Yellow in a 2-player game) never threaten anyone.
+                // Skip inactive pieces.
                 if (piece != null && piece.gameObject.activeInHierarchy && piece.isReady && !piece.isCompleted)
                 {
                     result.Add(piece);
@@ -71,12 +62,7 @@ public static class LudoBotAI
         return result;
     }
 
-    // ---- Move selection (used by the bot after a roll) ------------------------------
-
-    // Priority order: escape a piece under threat > capture an opponent > secure a piece
-    // on a safe square > bring a new piece out of base on a 6 > otherwise advance whichever
-    // movable piece has made the most progress.
-    // Route by difficulty ─────────────────────────────────────────
+    // AI move selection by difficulty.
     public static BotMoveDecision DecideMove(GameManager gm, PathMain pathMain,
         PlayerPieces[] ownPieces, PathPoint[] ownPath, int diceValue,
         BotDifficulty difficulty = BotDifficulty.Medium)

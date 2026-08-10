@@ -2,52 +2,29 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// Attach to the GET 6 SpriteRenderer prefab (child of DiceHolder).
-///
-/// COUNTER  : charges after 5 dice rolls by this player.
-/// CLICK    : works via OnMouseDown (needs a Collider or Collider2D on the root).
-/// REWARD   : shows a rewarded ad → on success, next dice roll is forced to 6.
-///
-/// PREFAB STRUCTURE:
-///   GetSixButton (root)
-///     ├── SpriteRenderer        ← your button graphic
-///     ├── BoxCollider2D         ← OR a 3D BoxCollider, either works
-///     └── CountText (child)
-///           └── TextMesh        ← shows "0/5" → "5/5"
+/// Controls the GET 6 rewarded ad button logic.
 /// </summary>
 public class GetSixButtonController : MonoBehaviour
 {
-    // ── Inspector ─────────────────────────────────────────────────────────
-
     [Header("Player Settings")]
-    [Tooltip("0=Blue(Human), 1=Red, 2=Green, 3=Yellow")]
     public int playerIndex = 0;
 
-    [Tooltip("How many dice rolls to charge the button")]
     public int rollsRequired = 5;
 
     [Header("References")]
     public SpriteRenderer buttonSprite;
-    [Tooltip("TextMesh child that shows '3/5' etc.")]
     public TextMesh counterText;
 
     [Header("Visual States")]
     public Color readyColor    = Color.white;
     public Color chargingColor = new Color(1f, 1f, 1f, 0.40f);
 
-    // ── Runtime ───────────────────────────────────────────────────────────
-
     private int  rollsMade = 0;
     private bool isReady   => rollsMade >= rollsRequired;
-    private bool isWaitingForAd = false; // prevent double-tap
-    private bool isVisible = false;      // controlled by SetupVisibility; starts hidden
+    private bool isWaitingForAd = false;
+    private bool isVisible = false;
 
-    // ── Static registry — keyed by playerIndex ────────────────────────────
-
-    private static readonly GetSixButtonController[] s_registry =
-        new GetSixButtonController[4];
-
-    // ── Lifecycle ─────────────────────────────────────────────────────────
+    private static readonly GetSixButtonController[] s_registry = new GetSixButtonController[4];
 
     private void OnEnable()
     {
@@ -63,17 +40,12 @@ public class GetSixButtonController : MonoBehaviour
             s_registry[playerIndex] = null;
     }
 
-    // ── Static entry points ───────────────────────────────────────────────
-
-    /// <summary>Call from RollingDice after every dice roll.</summary>
+    /// <summary>Called after a dice roll.</summary>
     public static void ReportDiceRolled(int forPlayer)
     {
         if (forPlayer >= 0 && forPlayer < s_registry.Length)
             s_registry[forPlayer]?.OnDiceRolled();
     }
-
-    /// <summary>Call ReportMoveMade if you still want to keep old hook (no-op now).</summary>
-    public static void ReportMoveMade(int forPlayer) { /* replaced by ReportDiceRolled */ }
 
     /// <summary>Reset a single player's counter.</summary>
     public static void ResetCounter(int forPlayer)
@@ -82,7 +54,7 @@ public class GetSixButtonController : MonoBehaviour
             s_registry[forPlayer]?.DoReset();
     }
 
-    /// <summary>Reset ALL players' counters. Call when quitting a game.</summary>
+    /// <summary>Reset ALL players' counters.</summary>
     public static void ResetAllCounters()
     {
         for (int i = 0; i < s_registry.Length; i++)
@@ -90,10 +62,7 @@ public class GetSixButtonController : MonoBehaviour
     }
 
     /// <summary>
-    /// Refresh visibility of all registered GET 6 buttons.
-    /// Each button checks whether its own player's pieces are active in the scene.
-    /// In practice mode, bots (index != 0) are always hidden.
-    /// Call after ConfigureBoardForPlayers() and after setting practiceMode.
+    /// Refresh visibility of all GET 6 buttons based on active pieces.
     /// </summary>
     public static void RefreshAll()
     {

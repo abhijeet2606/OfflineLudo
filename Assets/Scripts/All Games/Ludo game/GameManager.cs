@@ -8,69 +8,73 @@ using LudoGame; // Required for PracticeModeBetUI.DifficultyMode
 
 public class GameManager : MonoBehaviour
 {
+    #region Settings & References
     public LudoOnline ludoOnline;
     public static GameManager gm;
     public int numberOfStepsToMove;
     public int testDiceValue = -1;
     public RollingDice RollingDice;
+    
+    [Header("Audio")]
     public AudioSource diceRollingClip, pieceMovingClip, safezoneClip, capturingClip, homeAudioClip;
     public AudioSource coinSoundClip;
+    
+    [Header("Timings")]
     public float stepMoveDuration = 0.25f;
     public float piecesOutDuration = 0.25f;
+    
+    [Header("State Variables")]
     public bool canPlayerMove = true;
     public List<PathPoint> PlayerOnPathList = new List<PathPoint>();
     public bool canDiceRoll = true;
     public bool transferDice = false;
     public bool selfDice = false;
-    public int blueOutPlayer;
-    public int greenOutPlayer;
-    public int redOutPlayer;
-    public int yellowOutPlayer;
-    public RollingDice[] manageRollingDice;
-    public int blueCompletePlayer;
-    public int redCompletePlayer;
-    public int greenCompletePlayer;
-    public int yellowCompletePlayer;
-    public PlayerPieces[] bluePlayerPieces;
-    public PlayerPieces[] redPlayerPieces;
-    public PlayerPieces[] greenPlayerPieces;
-    public PlayerPieces[] yellowPlayerPieces;
-    public GameObject internetNotAvailablePanel;
     
+    [Header("Player Data")]
+    public int blueOutPlayer, greenOutPlayer, redOutPlayer, yellowOutPlayer;
+    public RollingDice[] manageRollingDice;
+    public int blueCompletePlayer, redCompletePlayer, greenCompletePlayer, yellowCompletePlayer;
+    public PlayerPieces[] bluePlayerPieces, redPlayerPieces, greenPlayerPieces, yellowPlayerPieces;
+    
+    [Header("UI References")]
+    public GameObject internetNotAvailablePanel;
     public PathPoint[] allPlayerBasePositions;
     
     public int totalPlayerCanPlay;
     public int totalSix = 0;
+    #endregion
     
-    // Ranking system variables
-    public int currentRank = 1; // Tracks the next rank to assign (1st, 2nd, 3rd, 4th)
-    public int[] playerRanks = new int[4]; // Stores the rank of each player (0=blue, 1=red, 2=green, 3=yellow)
-    public Sprite[] winnerSprites; // References to the winner sprites (1st, 2nd, 3rd, 4th position sprites)
-    public GameObject[] playerRankPositions; // References to the positions where rank images should be placed
+    #region Rank & UI
+    public int currentRank = 1;
+    public int[] playerRanks = new int[4];
+    public Sprite[] winnerSprites;
+    public GameObject[] playerRankPositions;
     
-    // Game Over reference
-    private GameObject gameOverPanel;
-    private GameObject winPanel;
-    private GameObject losePanel;
-    private GameObject multiplayerPanel;
+    private GameObject gameOverPanel, winPanel, losePanel, multiplayerPanel;
     private Text multiplayerResultText;
-    public bool isGameOver = false; // Add this line
+    public bool isGameOver = false;
     
-    // Win reward display & 2x double reward
     private Text winAmountText;
     private Button doubleRewardButton;
-    private GameObject doubleRewardPanel; // Parent panel of 2x button (to show/hide)
-    private int lastWinCoinReward = 0; // Stores the coin reward so 2x button knows how much to add
+    private GameObject doubleRewardPanel;
+    private int lastWinCoinReward = 0;
     
-    // Status panel for 2x reward feedback
     private GameObject doubleRewardStatusPanel;
     private Text doubleRewardStatusText;
     private Coroutine hideStatusCoroutine;
+    #endregion
     
+    #region Game Flow
     public int currentPlayerIndex = 0;
     public Coroutine aiTurnCoroutine;
     
-    // Method to initialize the dice to the blue player (index 0)
+    public bool practiceMode = false;
+    public int currentBetAmount = 0;
+    public PracticeModeBetUI.DifficultyMode currentDifficulty = PracticeModeBetUI.DifficultyMode.Medium;
+    public bool rewardMultiplierActive = false;
+    public bool forceSixOnNextRoll = false;
+    #endregion
+    
     public void InitializeDiceToBluePlayer()
     {
         // Deactivate all dice first
@@ -82,10 +86,8 @@ public class GameManager : MonoBehaviour
             }
         }
         
-        // Set current player to blue (index 0)
         currentPlayerIndex = 0;
         
-        // Activate blue player's dice
         if (manageRollingDice.Length > 0 && manageRollingDice[0] != null)
         {
             manageRollingDice[0].gameObject.SetActive(true);
@@ -147,7 +149,6 @@ public class GameManager : MonoBehaviour
             ShiftDice();
             canDiceRoll = true;
             
-            // Reset AI turn coroutine when transferring dice
             if (aiTurnCoroutine != null)
             {
                 StopCoroutine(aiTurnCoroutine);
@@ -209,40 +210,26 @@ public class GameManager : MonoBehaviour
         
         if (index == 0) {
             isCompleted = blueCompletePlayer == 4;
-            if (isCompleted && playerRanks[0] == 0) {
-                AssignPlayerRank(0); // Assign rank to blue player
-            }
+            if (isCompleted && playerRanks[0] == 0) AssignPlayerRank(0);
             return isCompleted;
         }
         if (index == 1) {
             isCompleted = redCompletePlayer == 4;
-            if (isCompleted && playerRanks[1] == 0) {
-                AssignPlayerRank(1); // Assign rank to red player
-            }
+            if (isCompleted && playerRanks[1] == 0) AssignPlayerRank(1);
             return isCompleted;
         }
         if (index == 2) {
             isCompleted = greenCompletePlayer == 4;
-            if (isCompleted && playerRanks[2] == 0) {
-                AssignPlayerRank(2); // Assign rank to green player
-            }
+            if (isCompleted && playerRanks[2] == 0) AssignPlayerRank(2);
             return isCompleted;
         }
         if (index == 3) {
             isCompleted = yellowCompletePlayer == 4;
-            if (isCompleted && playerRanks[3] == 0) {
-                AssignPlayerRank(3); // Assign rank to yellow player
-            }
+            if (isCompleted && playerRanks[3] == 0) AssignPlayerRank(3);
             return isCompleted;
         }
         return false;
     }
-
-    public bool practiceMode = false;
-    public int  currentBetAmount  = 0;
-    public PracticeModeBetUI.DifficultyMode currentDifficulty = PracticeModeBetUI.DifficultyMode.Medium;
-    public bool rewardMultiplierActive = false; // Set to true when user watches 2x rewarded ad
-    public bool forceSixOnNextRoll     = false; // Set to true when user watches "GET 6" rewarded ad
 
     private void Update()
     {
@@ -264,106 +251,81 @@ public class GameManager : MonoBehaviour
             }
         }
         
-        // Semi-automated practice mode - only AI plays automatically
-        if (practiceMode)
+        if (practiceMode && currentPlayerIndex != 0)
         {
-            // Only automate the AI player (Green)
-            if (manageRollingDice[currentPlayerIndex] == manageRollingDice[2]) // AI's turn (Green)
+            if (aiTurnCoroutine == null && !isGameOver)
             {
-                // Only start the coroutine if one isn't already running and game isn't over
-                if (aiTurnCoroutine == null && !isGameOver)
-                {
-                    aiTurnCoroutine = StartCoroutine(AutomatedAIBotTurn());
-                }
+                aiTurnCoroutine = StartCoroutine(AutomatedAIBotTurn());
             }
         }
     }
 
     private IEnumerator AutomatedAIBotTurn()
     {
-        // Step 1: Roll dice automatically
         if (canDiceRoll && RollingDice.movePlayerPieces == null && RollingDice.generateRandomNumber == null)
         {
-            manageRollingDice[currentPlayerIndex].mouseRoll();
-            // We now wait for the dice to finish rolling AND the piece to move
-            // if a move is made. The RollingDice script will handle setting
-            // selfDice or transferDice.
-        }
-        else
-        {
-            // If we can't roll the dice right now, exit and try again later
-            aiTurnCoroutine = null;
-            yield break;
-        }
-
-        // Wait for the rolling dice logic to complete and set the turn state.
-        // The RollingDice script now directly manages the `movePlayerPieces` coroutine.
-        yield return new WaitUntil(() => RollingDice.movePlayerPieces == null && !canDiceRoll);
-
-        // This is a safety check to ensure a small delay before the next action.
-        yield return new WaitForSeconds(0.5f);
-
-        int diceValue = numberOfStepsToMove;
-        PlayerPieces[] aiPieces = greenPlayerPieces;
-        PathMain aiPathMain = manageRollingDice[currentPlayerIndex].pathMain;
-        PathPoint[] aiPath = aiPathMain.greenPath;
-
-        // Step 2: Ask the shared bot AI for the best move given the current board state.
-        // Priority order (see LudoBotAI.DecideMove): escape a threatened piece > capture
-        // an opponent > secure a piece on a safe square > bring a new piece out on a 6 >
-        // otherwise advance whichever movable piece has made the most progress.
-        // Map PracticeModeBetUI difficulty to LudoBotAI.BotDifficulty
-        LudoBotAI.BotDifficulty botDiff = currentDifficulty switch
-        {
-            PracticeModeBetUI.DifficultyMode.Easy => LudoBotAI.BotDifficulty.Easy,
-            PracticeModeBetUI.DifficultyMode.Hard => LudoBotAI.BotDifficulty.Hard,
-            _                                     => LudoBotAI.BotDifficulty.Medium
-        };
-        LudoBotAI.BotMoveDecision decision = LudoBotAI.DecideMove(this, aiPathMain, aiPieces, aiPath, diceValue, botDiff);
-
-
-        if (decision.ReleaseBaseIndex >= 0)
-        {
-            manageRollingDice[currentPlayerIndex].makePlayerReadyToMove(decision.ReleaseBaseIndex);
             yield return new WaitForSeconds(0.5f);
-        }
-        else if (decision.PieceToMove != null)
-        {
-            yield return StartCoroutine(AutomatedMovePiece(decision.PieceToMove, aiPath, diceValue));
+            RollingDice.OnMouseDown();
+            yield return new WaitUntil(() => transferDice || selfDice);
         }
         else
         {
-            // No legal moves this turn - just wait briefly before transferring.
+            if (numberOfStepsToMove <= 0)
+            {
+                yield break;
+            }
+            yield return new WaitUntil(() => RollingDice.movePlayerPieces == null && !canDiceRoll);
             yield return new WaitForSeconds(0.5f);
-        }
 
-        // Now, check the final state set by the RollingDice script.
-        if (selfDice)
-        {
-            Debug.Log("AI got an extra turn. Re-rolling...");
-            // Reset state for the next turn
-            selfDice = false;
-            canDiceRoll = true;
-            // The coroutine will end here, and the Update loop will start it again
-            // on the next frame due to `aiTurnCoroutine` being null.
-        }
-        else
-        {
-            Debug.Log("AI's turn is over. Transferring dice...");
-            // The RollingDice script already set `transferDice = true`.
-            // We just need to trigger the manager to shift the dice.
-            rollingDiceManager();
-        }
+            int diceValue = numberOfStepsToMove;
+            PlayerPieces[] aiPieces = greenPlayerPieces;
+            PathMain aiPathMain = manageRollingDice[currentPlayerIndex].pathMain;
+            PathPoint[] aiPath = aiPathMain.greenPath;
+            yield return new WaitForSeconds(0.2f);
 
-        // IMPORTANT: The coroutine must end here. The Update loop will
-        // start a new one when the turn is ready.
+            LudoBotAI.BotDifficulty botDifficulty = (LudoBotAI.BotDifficulty)currentDifficulty;
+            LudoBotAI.BotMoveDecision decision = LudoBotAI.DecideMove(this, aiPathMain, aiPieces, aiPath, diceValue, botDifficulty);
+
+            if (decision.ReleaseBaseIndex >= 0)
+            {
+                manageRollingDice[currentPlayerIndex].makePlayerReadyToMove(decision.ReleaseBaseIndex);
+                yield return new WaitForSeconds(0.5f);
+            }
+            else if (decision.PieceToMove != null)
+            {
+                yield return StartCoroutine(AutomatedMovePiece(decision.PieceToMove, aiPath, diceValue));
+            }
+            
+            if (decision.PieceToMove == null && decision.ReleaseBaseIndex == -1)
+            {
+                yield return new WaitForSeconds(1.0f);
+                GameManager.gm.transferDice = true;
+                rollingDiceManager();
+            }
+
+            if (selfDice)
+            {
+                selfDice = false;
+                canDiceRoll = true;
+                aiTurnCoroutine = null;
+            }
+            else if (transferDice)
+            {
+                transferDice = false;
+                ShiftDice();
+                canDiceRoll = true;
+                aiTurnCoroutine = null;
+            }
+            else
+            {
+                rollingDiceManager();
+            }
+        }
         aiTurnCoroutine = null;
     }
 
-    // This method is not currently used but kept for future reference if needed
     private IEnumerator AutomatedHumanBotTurn()
     {
-        // This simulates human player for practice mode
         if (!canDiceRoll || RollingDice.movePlayerPieces != null || RollingDice.generateRandomNumber != null)
         {
             aiTurnCoroutine = null;
@@ -544,28 +506,24 @@ public class GameManager : MonoBehaviour
         return leftNumberOfPath >= numberOfStepToMove;
     }
     
-    // Method to assign rank to a player when they complete all their pieces
+    #region Rank Assignment
+    
     private void AssignPlayerRank(int playerIndex)
     {
-        if (playerRanks[playerIndex] == 0) // Only assign if not already ranked
+        if (playerRanks[playerIndex] == 0)
         {
-            // Assign the current rank to this player
             playerRanks[playerIndex] = currentRank;
-            
-            // Activate the player's sprite and show the rank image
             DisplayPlayerRank(playerIndex, currentRank);
-            
-            // Increment the rank for the next player to complete
             currentRank++;
             
             Debug.Log("Player " + playerIndex + " finished in rank " + playerRanks[playerIndex]);
-            
-            // Check if game is over based on player count and completed players
             CheckGameOver();
         }
     }
+    #endregion
     
-    // Method to set the game over panel reference
+    #region Rewards & UI Setters
+    
     public void SetGameOverPanel(GameObject panel)
     {
         gameOverPanel = panel;
@@ -577,9 +535,6 @@ public class GameManager : MonoBehaviour
         losePanel = losePanelObj;
     }
 
-    /// <summary>
-    /// Call from UIManager to pass the win amount text, 2x button, its parent panel, and status panel.
-    /// </summary>
     public void SetWinRewardUI(Text amountText, Button doubleBtn, GameObject doubleBtnPanel, GameObject statusPanel, Text statusText)
     {
         winAmountText = amountText;
@@ -594,17 +549,10 @@ public class GameManager : MonoBehaviour
             doubleRewardButton.onClick.AddListener(OnDoubleRewardClicked);
         }
 
-        // Hide 2x button panel and status panel initially
-        if (doubleRewardPanel != null)
-            doubleRewardPanel.SetActive(false);
-        if (doubleRewardStatusPanel != null)
-            doubleRewardStatusPanel.SetActive(false);
+        if (doubleRewardPanel != null) doubleRewardPanel.SetActive(false);
+        if (doubleRewardStatusPanel != null) doubleRewardStatusPanel.SetActive(false);
     }
 
-    /// <summary>
-    /// Called when player clicks the 2x button on win panel.
-    /// Shows rewarded video ad → doubles the winning coins.
-    /// </summary>
     private void OnDoubleRewardClicked()
     {
         if (lastWinCoinReward <= 0) return;
@@ -615,12 +563,10 @@ public class GameManager : MonoBehaviour
             Debug.LogWarning("[GameManager] GoogleAdsManager not available for 2x reward.");
             return;
         }
-
         GoogleAdsManager.Instance.ShowRewardedAd1(success =>
         {
             if (success)
             {
-                // Give the same amount again (effectively doubling)
                 int extraCoins = lastWinCoinReward;
                 if (ProgressDataManager.Instance != null)
                 {
@@ -633,12 +579,9 @@ public class GameManager : MonoBehaviour
                     PlayerPrefs.Save();
                 }
 
-                // Update the win text to show doubled amount
                 int totalReward = lastWinCoinReward * 2;
-                if (winAmountText != null)
-                    winAmountText.text = $"You won {totalReward} !";
+                if (winAmountText != null) winAmountText.text = $"You won {totalReward} !";
 
-                // Update currency UI
                 LudoGame.UIManager uiManager = FindObjectOfType<LudoGame.UIManager>();
                 if (uiManager != null)
                 {
@@ -649,15 +592,11 @@ public class GameManager : MonoBehaviour
                     uiManager.UpdateCurrencyUI();
                 }
 
-                Debug.Log($"[GameManager] 2x Reward! Extra {extraCoins} coins added. Total reward: {totalReward}");
-
-                // Show success status
+                if (doubleRewardPanel != null) doubleRewardPanel.SetActive(false);
                 ShowDoubleRewardStatus("Congrats you doubled your coins");
 
-                // Play coin sound
                 if (coinSoundClip != null) coinSoundClip.Play();
 
-                // Prevent claiming again — remove all listeners so button does nothing
                 lastWinCoinReward = 0;
                 if (doubleRewardButton != null)
                     doubleRewardButton.onClick.RemoveAllListeners();
@@ -701,13 +640,14 @@ public class GameManager : MonoBehaviour
         multiplayerPanel = panel;
         multiplayerResultText = resultText;
     }
+    #endregion
+
+    #region Game Over Logic
     
-    // Method to check if the game is over based on player count and completed players
     private void CheckGameOver()
     {
         int completedPlayerCount = 0;
         
-        // Count completed players
         if (blueCompletePlayer == 4) completedPlayerCount++;
         if (redCompletePlayer == 4) completedPlayerCount++;
         if (greenCompletePlayer == 4) completedPlayerCount++;
@@ -715,22 +655,13 @@ public class GameManager : MonoBehaviour
         
         bool gameOverNow = false;
         
-        // Determine if game is over based on player count and completed players
         switch (totalPlayerCanPlay)
         {
-            case 4: // 4-player game
-                gameOverNow = completedPlayerCount >= 3; // Game over when 3 players have completed
-                break;
-            case 3: // 3-player game
-                gameOverNow = completedPlayerCount >= 2; // Game over when 2 players have completed
-                break;
-            case 2: // 2-player game or practice mode
-                gameOverNow = completedPlayerCount >= 1; // Game over when 1 player has completed
-                break;
+            case 4: gameOverNow = completedPlayerCount >= 3; break;
+            case 3: gameOverNow = completedPlayerCount >= 2; break;
+            case 2: gameOverNow = completedPlayerCount >= 1; break;
         }
         
-        
-        // Show game over panel if game is over
         if (gameOverNow && gameOverPanel != null)
         {
             gameOverPanel.SetActive(true);
@@ -738,95 +669,66 @@ public class GameManager : MonoBehaviour
             this.isGameOver = true; // Set game over flag
             UpdateResultPanels();
 
-            // Analytics: Track result screen
             if (GameAnalyticsManager.Instance != null)
                 GameAnalyticsManager.Instance.TrackScreenOpen("result");
 
-            // Track Game Played/Won Mission
             if (MissionProgressManager.Instance != null)
             {
                 MissionProgressManager.Instance.OnGamePlayed();
-                
-                // Assuming playerIndex 0 is the local player (Blue)
                 if (playerRanks[0] == 1)
                 {
                     MissionProgressManager.Instance.OnGameWon();
                 }
             }
 
-            // Practice Mode Rewards/Deductions (Playing with Bots)
             if (practiceMode)
             {
-                if (playerRanks[0] == 1) // Win
+                if (playerRanks[0] == 1)
                 {
-                    // Random trophy reward between 10-15
                     int trophyReward = UnityEngine.Random.Range(10, 16);
                     ProgressDataManager.Instance.AddTrophies(trophyReward);
                     
-                    // Reward the player with coins based on selected difficulty multiplier
                     float multiplier = currentDifficulty switch
                     {
                         PracticeModeBetUI.DifficultyMode.Easy => 1.8f,
                         PracticeModeBetUI.DifficultyMode.Hard => 2.5f,
-                        _                                     => 2.0f   // Medium (default)
+                        _                                     => 2.0f
                     };
-                    if (rewardMultiplierActive) multiplier *= 2f; // 2x rewarded ad boost
+                    if (rewardMultiplierActive) multiplier *= 2f;
                     int coinReward = Mathf.RoundToInt(currentBetAmount * multiplier);
                     ProgressDataManager.Instance.AddCoins(coinReward);
                     
-                    // Store reward for 2x button and show win amount
                     lastWinCoinReward = coinReward;
-                    if (winAmountText != null)
-                        winAmountText.text = $"You won {coinReward} !";
+                    if (winAmountText != null) winAmountText.text = $"You won {coinReward} !";
                     
-                    // Show 2x button so player can double via ad
-                    if (doubleRewardPanel != null)
-                        doubleRewardPanel.SetActive(true);
-                    if (doubleRewardButton != null)
-                        doubleRewardButton.interactable = true;
+                    if (doubleRewardPanel != null) doubleRewardPanel.SetActive(true);
+                    if (doubleRewardButton != null) doubleRewardButton.interactable = true;
                     
-                    Debug.Log($"[GameManager] Practice Mode Win! Rewarding {coinReward} coins and {trophyReward} trophies (Bet: {currentBetAmount})");
-
-                    // Play coin sound
                     if (coinSoundClip != null) coinSoundClip.Play();
 
-                    // Analytics: Track practice mode win
                     if (GameAnalyticsManager.Instance != null)
                         GameAnalyticsManager.Instance.TrackGameEnd("win", coinReward, 0);
                 }
-                else // Loss
+                else
+
                 {
-                    // Random trophy deduction between 2-5
                     int trophyDeduction = -UnityEngine.Random.Range(2, 6);
                     ProgressDataManager.Instance.AddTrophies(trophyDeduction);
                     
-                    // No win reward — hide win amount and 2x button
                     lastWinCoinReward = 0;
-                    if (winAmountText != null)
-                        winAmountText.text = "";
-                    if (doubleRewardPanel != null)
-                        doubleRewardPanel.SetActive(false);
+                    if (winAmountText != null) winAmountText.text = "";
+                    if (doubleRewardPanel != null) doubleRewardPanel.SetActive(false);
                     
-                    // Coins are already deducted when the game starts in PracticeModeBetUI.cs
-                    Debug.Log($"[GameManager] Practice Mode Loss. Deducting {Mathf.Abs(trophyDeduction)} trophies. (Bet of {currentBetAmount} was lost)");
-
-                    // Analytics: Track practice mode loss
                     if (GameAnalyticsManager.Instance != null)
                         GameAnalyticsManager.Instance.TrackGameEnd("lose", 0, currentBetAmount);
                 }
             }
             else
             {
-                // Local multiplayer — hide win reward UI
                 lastWinCoinReward = 0;
-                if (winAmountText != null)
-                    winAmountText.text = "";
-                if (doubleRewardPanel != null)
-                    doubleRewardPanel.SetActive(false);
+                if (winAmountText != null) winAmountText.text = "";
+                if (doubleRewardPanel != null) doubleRewardPanel.SetActive(false);
                     
-                Debug.Log("[GameManager] Local multiplayer game - no rewards given");
-
-                // Analytics: Track local multiplayer game end
                 if (GameAnalyticsManager.Instance != null)
                 {
                     string result = playerRanks[0] == 1 ? "win" : "lose";
@@ -835,6 +737,7 @@ public class GameManager : MonoBehaviour
             }
         }
     }
+
 
     private void UpdateResultPanels()
     {
@@ -879,42 +782,33 @@ public class GameManager : MonoBehaviour
             }
         }
     }
-
-    // Method to reset player ranks for game restart
+    #endregion
+    
+    #region Rank UI Helpers
+    
     public void ResetPlayerRanks()
     {
-        // Reset current rank to 1
         currentRank = 1;
-        isGameOver = false; // Reset game over flag
+        isGameOver = false;
         
-        // Reset all player ranks
         for (int i = 0; i < playerRanks.Length; i++)
         {
             playerRanks[i] = 0;
         }
         
-        // Hide all player rank sprites
         if (playerRankPositions != null)
         {
             foreach (GameObject sprite in playerRankPositions)
             {
-                if (sprite != null)
-                {
-                    sprite.SetActive(false);
-                }
+                if (sprite != null) sprite.SetActive(false);
             }
         }
         
-        // Hide game over panel
-        if (gameOverPanel != null)
-        {
-            gameOverPanel.SetActive(false);
-        }
+        if (gameOverPanel != null) gameOverPanel.SetActive(false);
         if (winPanel != null) winPanel.SetActive(false);
         if (losePanel != null) losePanel.SetActive(false);
         if (multiplayerPanel != null) multiplayerPanel.SetActive(false);
         
-        // Reset win reward UI
         lastWinCoinReward = 0;
         if (winAmountText != null) winAmountText.text = "";
         if (doubleRewardPanel != null) doubleRewardPanel.SetActive(false);
@@ -929,20 +823,16 @@ public class GameManager : MonoBehaviour
             return;
         }
         
-        // Get the rank sprite (winner1, winner2, etc.)
-        Sprite winnerSprite = winnerSprites[rank - 1]; // -1 because ranks start at 1 but array indices at 0
+        Sprite winnerSprite = winnerSprites[rank - 1];
         
         if (winnerSprite != null)
         {
-            // Get the position where to display the rank image
             GameObject rankPosition = playerRankPositions[playerIndex];
             
             if (rankPosition != null)
             {
-                // Activate the player's sprite if it was disabled
                 rankPosition.SetActive(true);
                 
-                // Set the sprite on the SpriteRenderer component
                 SpriteRenderer spriteRenderer = rankPosition.GetComponent<SpriteRenderer>();
                 if (spriteRenderer != null)
                 {
@@ -950,7 +840,6 @@ public class GameManager : MonoBehaviour
                 }
                 else
                 {
-                    // If there's no SpriteRenderer, try to find one in children
                     spriteRenderer = rankPosition.GetComponentInChildren<SpriteRenderer>();
                     if (spriteRenderer != null)
                     {
@@ -966,4 +855,5 @@ public class GameManager : MonoBehaviour
             }
         }
     }
+    #endregion
 }

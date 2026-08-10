@@ -6,7 +6,6 @@
   <Project Path="GoogleMobileAds.Editor.csproj" />
   <Project Path="GoogleMobileAds.Mediation.UnityAds.Common.csproj" />
   <Project Path="GoogleMobileAds.Mediation.UnityAds.Api.csproj" />
-  <Project Path="endel.nativewebsocket.csproj" />
   <Project Path="GoogleMobileAds.Mediation.AppLovin.iOS.csproj" />
   <Project Path="GoogleMobileAds.Mediation.IronSource.iOS.csproj" />
   <Project Path="GoogleMobileAds.Mediation.UnityAds.iOS.csproj" />

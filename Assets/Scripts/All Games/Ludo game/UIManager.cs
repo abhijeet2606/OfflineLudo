@@ -18,8 +18,8 @@ namespace LudoGame
         public GameObject bluePieces;  
         
         // Ranking system UI elements
-        public Sprite[] winnerSprites; // References to winner1, winner2, winner3, winner4 sprites
-        public GameObject[] playerRankSprites; // References to player sprites that will be activated when they complete
+        public Sprite[] winnerSprites;
+        public GameObject[] playerRankSprites;
         
         // Game Over panel
         public GameObject gameOverPanel;
@@ -30,13 +30,13 @@ namespace LudoGame
         public PracticeModeBetUI practiceBetUI;
         
         [Header("Win Reward UI")]
-        public Text winAmountText; // Text on win panel showing "You won X!"
-        public Text difficultyText; // Text on game board showing current difficulty (Easy/Medium/Hard)
+        public Text winAmountText;
+        public Text difficultyText;
 
-        public Button doubleRewardButton; // The 2x button
-        public GameObject doubleRewardPanel; // Parent of the 2x button (to show/hide)
-        public GameObject doubleRewardStatusPanel; // Status panel shown after 2x attempt
-        public Text doubleRewardStatusText; // Text in the status panel
+        public Button doubleRewardButton;
+        public GameObject doubleRewardPanel;
+        public GameObject doubleRewardStatusPanel;
+        public Text doubleRewardStatusText;
         
         // Game control buttons
         public Button backButton;
