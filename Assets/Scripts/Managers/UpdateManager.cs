@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>
 /// The brain of the update system.
@@ -9,10 +10,23 @@ public class UpdateManager : MonoBehaviour
 {
     public static UpdateManager Instance { get; private set; }
 
-    [Header("Update Panels")]
     public GameObject optionalUpdatePanel;
+    public Text optionalTitleText;
+    public Text optionalMessageText;
+
+    [Header("Force Update Panel")]
     public GameObject forceUpdatePanel;
+    public Text forceTitleText;
+    public Text forceMessageText;
+
+    [Header("Maintenance Panel")]
     public GameObject maintenancePanel;
+    public Text maintenanceTitleText;
+    public Text maintenanceMessageText;
+
+    [Header("Settings UI")]
+    [Tooltip("The sub-text component inside the Settings Update button (e.g. 'New Version is Available')")]
+    public Text settingsUpdateStatusText;
 
     [Header("Editor Testing")]
     [Tooltip("Enable this to bypass Remote Config and test a specific state in the Editor.")]
@@ -58,11 +72,13 @@ public class UpdateManager : MonoBehaviour
                 break;
 
             case VersionUtility.UpdateState.OptionalUpdate:
+                if (settingsUpdateStatusText != null) settingsUpdateStatusText.text = "New Version is Available";
                 ShowOptionalUpdate();
                 break;
 
             case VersionUtility.UpdateState.Latest:
             default:
+                if (settingsUpdateStatusText != null) settingsUpdateStatusText.text = "Already Latest";
                 // Nothing to show — continue to menu
                 break;
         }
@@ -82,8 +98,8 @@ public class UpdateManager : MonoBehaviour
         if (optionalUpdatePanel != null)
         {
             optionalUpdatePanel.SetActive(true);
-            var ui = optionalUpdatePanel.GetComponent<OptionalUpdatePopup>();
-            if (ui != null) ui.Refresh(GameConfig.UpdateTitle, GameConfig.UpdateMessage);
+            if (optionalTitleText != null) optionalTitleText.text = GameConfig.UpdateTitle;
+            if (optionalMessageText != null) optionalMessageText.text = GameConfig.UpdateMessage;
         }
     }
 
@@ -92,8 +108,8 @@ public class UpdateManager : MonoBehaviour
         if (forceUpdatePanel != null)
         {
             forceUpdatePanel.SetActive(true);
-            var ui = forceUpdatePanel.GetComponent<ForceUpdatePopup>();
-            if (ui != null) ui.Refresh(GameConfig.ForceTitle, GameConfig.ForceMessage);
+            if (forceTitleText != null) forceTitleText.text = GameConfig.ForceTitle;
+            if (forceMessageText != null) forceMessageText.text = GameConfig.ForceMessage;
         }
     }
 
@@ -102,9 +118,14 @@ public class UpdateManager : MonoBehaviour
         if (maintenancePanel != null)
         {
             maintenancePanel.SetActive(true);
-            var ui = maintenancePanel.GetComponent<MaintenancePopup>();
-            if (ui != null) ui.Refresh(GameConfig.MaintenanceTitle, GameConfig.MaintenanceMessage);
+            if (maintenanceTitleText != null) maintenanceTitleText.text = GameConfig.MaintenanceTitle;
+            if (maintenanceMessageText != null) maintenanceMessageText.text = GameConfig.MaintenanceMessage;
         }
+    }
+
+    public void CloseOptionalUpdate()
+    {
+        if (optionalUpdatePanel != null) optionalUpdatePanel.SetActive(false);
     }
 
     // ── Play Store ────────────────────────────────────
