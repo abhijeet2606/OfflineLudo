@@ -46,6 +46,9 @@ public static class AnalyticsEvents
 
     // Growth
     public const string FunnelStep   = "funnel_step";
+
+    // Notifications
+    public const string NotificationOpened = "notification_opened";
 }
 
 // ───────────────────────────────────────────────────────────────
@@ -573,4 +576,29 @@ public class GameAnalyticsManager : MonoBehaviour
     // ═══════════════════════════════════════════════════════════
 
     public string GetCurrentScreen() => currentScreen;
+
+    // ═══════════════════════════════════════════════════════════
+    // 19. NOTIFICATION ANALYTICS
+    // ═══════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Call when a push notification is opened or received.
+    /// notificationTitle: the notification name (e.g. "After Noon")
+    /// coldStart: true if app was launched by tapping the notification
+    /// </summary>
+    public void TrackNotificationOpened(string notificationTitle, string notificationBody = "", bool coldStart = false)
+    {
+        if (!IsReady) return;
+        var evt = new CustomEvent(AnalyticsEvents.NotificationOpened);
+        evt.Add("notification_title", notificationTitle);
+        evt.Add("notification_body",  notificationBody);
+        evt.Add("cold_start",         coldStart);
+        evt.Add("open_timestamp",     DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        AnalyticsService.Instance.RecordEvent(evt);
+        AnalyticsService.Instance.Flush();
+
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        Debug.Log($"[Analytics] notification_opened: {notificationTitle} | cold_start={coldStart}");
+#endif
+    }
 }
