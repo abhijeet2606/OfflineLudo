@@ -194,6 +194,7 @@ public class GameManager : MonoBehaviour
 
         currentPlayerIndex = nextPlayerIndex;
         manageRollingDice[currentPlayerIndex].gameObject.SetActive(true);
+        RollingDice = manageRollingDice[currentPlayerIndex]; // keep reference in sync
     }
     
     private bool IsPlayerActive(int index)
@@ -265,7 +266,9 @@ public class GameManager : MonoBehaviour
         if (canDiceRoll && RollingDice.movePlayerPieces == null && RollingDice.generateRandomNumber == null)
         {
             yield return new WaitForSeconds(0.5f);
-            RollingDice.OnMouseDown();
+            // Use RollDiceWithManualValue directly — OnMouseDown() blocks the green (bot)
+            // dice in practice mode to prevent physical clicks, so we bypass it here.
+            RollingDice.RollDiceWithManualValue(testDiceValue);
             yield return new WaitUntil(() => transferDice || selfDice);
         }
         else
