@@ -194,7 +194,8 @@ public class GameManager : MonoBehaviour
 
         currentPlayerIndex = nextPlayerIndex;
         manageRollingDice[currentPlayerIndex].gameObject.SetActive(true);
-        RollingDice = manageRollingDice[currentPlayerIndex]; // keep reference in sync
+        // Always keep RollingDice reference pointing to the active dice object
+        RollingDice = manageRollingDice[currentPlayerIndex];
     }
     
     private bool IsPlayerActive(int index)
@@ -252,7 +253,8 @@ public class GameManager : MonoBehaviour
             }
         }
         
-        if (practiceMode && currentPlayerIndex != 0)
+        // Only automate the AI player (Green)
+        if (practiceMode && manageRollingDice[currentPlayerIndex] == manageRollingDice[2])
         {
             if (aiTurnCoroutine == null && !isGameOver)
             {
@@ -263,67 +265,65 @@ public class GameManager : MonoBehaviour
 
     private IEnumerator AutomatedAIBotTurn()
     {
+        // Step 1: Roll dice automatically via mouseRoll() — it has no practiceMode guard
         if (canDiceRoll && RollingDice.movePlayerPieces == null && RollingDice.generateRandomNumber == null)
         {
-            yield return new WaitForSeconds(0.5f);
-            // Use RollDiceWithManualValue directly — OnMouseDown() blocks the green (bot)
-            // dice in practice mode to prevent physical clicks, so we bypass it here.
-            RollingDice.RollDiceWithManualValue(testDiceValue);
-            yield return new WaitUntil(() => transferDice || selfDice);
+            manageRollingDice[currentPlayerIndex].mouseRoll();
         }
         else
         {
-            if (numberOfStepsToMove <= 0)
-            {
-                yield break;
-            }
-            yield return new WaitUntil(() => RollingDice.movePlayerPieces == null && !canDiceRoll);
-            yield return new WaitForSeconds(0.5f);
-
-            int diceValue = numberOfStepsToMove;
-            PlayerPieces[] aiPieces = greenPlayerPieces;
-            PathMain aiPathMain = manageRollingDice[currentPlayerIndex].pathMain;
-            PathPoint[] aiPath = aiPathMain.greenPath;
-            yield return new WaitForSeconds(0.2f);
-
-            LudoBotAI.BotDifficulty botDifficulty = (LudoBotAI.BotDifficulty)currentDifficulty;
-            LudoBotAI.BotMoveDecision decision = LudoBotAI.DecideMove(this, aiPathMain, aiPieces, aiPath, diceValue, botDifficulty);
-
-            if (decision.ReleaseBaseIndex >= 0)
-            {
-                manageRollingDice[currentPlayerIndex].makePlayerReadyToMove(decision.ReleaseBaseIndex);
-                yield return new WaitForSeconds(0.5f);
-            }
-            else if (decision.PieceToMove != null)
-            {
-                yield return StartCoroutine(AutomatedMovePiece(decision.PieceToMove, aiPath, diceValue));
-            }
-            
-            if (decision.PieceToMove == null && decision.ReleaseBaseIndex == -1)
-            {
-                yield return new WaitForSeconds(1.0f);
-                GameManager.gm.transferDice = true;
-                rollingDiceManager();
-            }
-
-            if (selfDice)
-            {
-                selfDice = false;
-                canDiceRoll = true;
-                aiTurnCoroutine = null;
-            }
-            else if (transferDice)
-            {
-                transferDice = false;
-                ShiftDice();
-                canDiceRoll = true;
-                aiTurnCoroutine = null;
-            }
-            else
-            {
-                rollingDiceManager();
-            }
+            // Can't act right now — exit and let Update() retry next frame
+            aiTurnCoroutine = null;
+            yield break;
         }
+
+        // Wait for the roll animation to finish AND for rolling() to finish its
+        // post-roll dispatch (it will either start movePlayerPieces or set canPlayerMove).
+        yield return new WaitUntil(() => RollingDice.movePlayerPieces == null && !canDiceRoll);
+        yield return new WaitForSeconds(0.5f);
+
+        // Step 2: AI decides which piece to move
+        int diceValue = numberOfStepsToMove;
+        PathMain aiPathMain = manageRollingDice[currentPlayerIndex].pathMain;
+        PlayerPieces[] aiPieces = greenPlayerPieces;
+        PathPoint[] aiPath = aiPathMain.greenPath;
+
+        LudoBotAI.BotDifficulty botDiff = currentDifficulty switch
+        {
+            PracticeModeBetUI.DifficultyMode.Easy => LudoBotAI.BotDifficulty.Easy,
+            PracticeModeBetUI.DifficultyMode.Hard => LudoBotAI.BotDifficulty.Hard,
+            _                                     => LudoBotAI.BotDifficulty.Medium
+        };
+        LudoBotAI.BotMoveDecision decision = LudoBotAI.DecideMove(this, aiPathMain, aiPieces, aiPath, diceValue, botDiff);
+
+        if (decision.ReleaseBaseIndex >= 0)
+        {
+            manageRollingDice[currentPlayerIndex].makePlayerReadyToMove(decision.ReleaseBaseIndex);
+            yield return new WaitForSeconds(0.5f);
+        }
+        else if (decision.PieceToMove != null)
+        {
+            yield return StartCoroutine(AutomatedMovePiece(decision.PieceToMove, aiPath, diceValue));
+        }
+        else
+        {
+            // No legal moves — pass turn
+            yield return new WaitForSeconds(0.5f);
+        }
+
+        // Step 3: Resolve turn end
+        if (selfDice)
+        {
+            // Bot captured or reached home — rolls again
+            selfDice = false;
+            canDiceRoll = true;
+        }
+        else
+        {
+            // Shift dice to next player
+            rollingDiceManager();
+        }
+
         aiTurnCoroutine = null;
     }
 
