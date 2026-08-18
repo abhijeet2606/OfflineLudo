@@ -95,7 +95,7 @@ namespace LudoGame
             {
                 betPanel.SetActive(true);
                 rewardMultiplierActive = false; // reset 2x state each time panel opens
-                UpdateBetUI();
+                UpdateBetUI(); // refreshes UI + validates buttons with fresh coin count
             }
         }
 
@@ -185,6 +185,54 @@ namespace LudoGame
 
             if (hardWinText   != null)
                 hardWinText.text   = Mathf.RoundToInt(fee * HardMultiplier   * boost).ToString("N0");
+
+            // Always validate button states after any UI refresh
+            ValidateButtonStates();
+        }
+
+        // ─────────────────────────────────────────────────────────
+        // COIN VALIDATION — enable/disable buttons based on coins
+        // ─────────────────────────────────────────────────────────
+
+        private int GetPlayerCoins()
+        {
+            // Use ProgressDataManager if available (source of truth)
+            if (ProgressDataManager.Instance != null)
+                return ProgressDataManager.Instance.GetSnapshotCopy().coins;
+
+            // Fallback to PlayerPrefs
+            return PlayerPrefs.GetInt("TotalCoins", 0);
+        }
+
+        private void ValidateButtonStates()
+        {
+            int playerCoins   = GetPlayerCoins();
+            int currentFee    = availableBets[currentBetIndex];
+            bool canAfford    = playerCoins >= currentFee;
+
+            // ── Play & 2x button ──
+            // Disabled if player cannot afford the current entry fee
+            if (playButton != null)
+                playButton.interactable = canAfford;
+
+            if (rewardedMultiplierPlayButton != null)
+                rewardedMultiplierPlayButton.interactable = canAfford;
+
+            // ── Plus (+) button ──
+            // Disabled if already at max bet OR next bet level exceeds player coins
+            bool hasNextBet     = currentBetIndex < availableBets.Count - 1;
+            bool canAffordNext  = hasNextBet && playerCoins >= availableBets[currentBetIndex + 1];
+
+            if (plusButton != null)
+                plusButton.interactable = canAffordNext;
+
+            // ── Minus (-) button ──
+            // Disabled only if already at minimum bet index
+            if (minusButton != null)
+                minusButton.interactable = currentBetIndex > 0;
+
+            Debug.Log($"[PracticeModeBetUI] Coins: {playerCoins} | Fee: {currentFee} | " +
+                      $"CanAfford: {canAfford} | Plus: {canAffordNext} | Minus: {currentBetIndex > 0}");
         }
 
         // ─────────────────────────────────────────────────────────

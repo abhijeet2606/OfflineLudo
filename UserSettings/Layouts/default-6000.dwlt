@@ -1210,7 +1210,7 @@ MonoBehaviour:
   m_AudioPlay: 0
   m_DebugDrawModesUseInteractiveLightBakingData: 0
   m_Position:
-    m_Target: {x: 6.65, y: -0.0075000282, z: -4.314374}
+    m_Target: {x: 720, y: 2062.6133, z: -5.7962627}
     speed: 2
     m_Value: {x: 6.65, y: -0.0075000282, z: -4.314374}
   m_RenderMode: 0
@@ -1258,11 +1258,11 @@ MonoBehaviour:
     m_GridAxis: 1
     m_gridOpacity: 0.5
   m_Rotation:
-    m_Target: {x: 0.54583967, y: 0.44638672, z: -0.5597732, w: 0.43528724}
+    m_Target: {x: 0.08749164, y: -0.013453368, z: 0.0011780108, w: 0.9960883}
     speed: 2
     m_Value: {x: 0.54583967, y: 0.44638672, z: -0.5597732, w: 0.43528724}
   m_Size:
-    m_Target: 1.3316902
+    m_Target: 1150.5005
     speed: 2
     m_Value: 1.3316902
   m_Ortho:
@@ -1654,23 +1654,23 @@ MonoBehaviour:
       m_Data: 46688
     m_ExpandedIDs:
     - m_Data: 0
-    - m_Data: 47006
-    - m_Data: 47008
-    - m_Data: 47010
-    - m_Data: 47012
-    - m_Data: 47014
-    - m_Data: 47016
-    - m_Data: 47018
-    - m_Data: 47020
-    - m_Data: 47022
-    - m_Data: 47024
-    - m_Data: 47026
-    - m_Data: 47028
-    - m_Data: 47030
-    - m_Data: 47032
-    - m_Data: 47034
-    - m_Data: 47036
-    - m_Data: 47038
+    - m_Data: 60024
+    - m_Data: 60026
+    - m_Data: 60028
+    - m_Data: 60030
+    - m_Data: 60032
+    - m_Data: 60034
+    - m_Data: 60036
+    - m_Data: 60038
+    - m_Data: 60040
+    - m_Data: 60042
+    - m_Data: 60044
+    - m_Data: 60046
+    - m_Data: 60048
+    - m_Data: 60050
+    - m_Data: 60052
+    - m_Data: 60054
+    - m_Data: 60056
     m_RenameOverlay:
       m_UserAcceptedRename: 0
       m_Name: 
@@ -1703,23 +1703,23 @@ MonoBehaviour:
       m_Data: 0
     m_ExpandedIDs:
     - m_Data: 0
-    - m_Data: 47006
-    - m_Data: 47008
-    - m_Data: 47010
-    - m_Data: 47012
-    - m_Data: 47014
-    - m_Data: 47016
-    - m_Data: 47018
-    - m_Data: 47020
-    - m_Data: 47022
-    - m_Data: 47024
-    - m_Data: 47026
-    - m_Data: 47028
-    - m_Data: 47030
-    - m_Data: 47032
-    - m_Data: 47034
-    - m_Data: 47036
-    - m_Data: 47038
+    - m_Data: 60024
+    - m_Data: 60026
+    - m_Data: 60028
+    - m_Data: 60030
+    - m_Data: 60032
+    - m_Data: 60034
+    - m_Data: 60036
+    - m_Data: 60038
+    - m_Data: 60040
+    - m_Data: 60042
+    - m_Data: 60044
+    - m_Data: 60046
+    - m_Data: 60048
+    - m_Data: 60050
+    - m_Data: 60052
+    - m_Data: 60054
+    - m_Data: 60056
     m_RenameOverlay:
       m_UserAcceptedRename: 0
       m_Name: 
