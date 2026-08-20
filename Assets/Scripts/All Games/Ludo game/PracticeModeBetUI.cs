@@ -215,8 +215,10 @@ namespace LudoGame
             if (playButton != null)
                 playButton.interactable = canAfford;
 
+            bool adsAvailable = GoogleAdsManager.Instance != null &&
+                                 GoogleAdsManager.Instance.IsRewardedAdAvailable();
             if (rewardedMultiplierPlayButton != null)
-                rewardedMultiplierPlayButton.interactable = canAfford;
+                rewardedMultiplierPlayButton.interactable = canAfford && adsAvailable;
 
             // ── Plus (+) button ──
             // Disabled if already at max bet OR next bet level exceeds player coins

@@ -641,6 +641,31 @@ public class GoogleAdsManager : MonoBehaviour
     public void ShowRewarded3FromButton()    => ShowRewardedAd3(success => Debug.Log("[Ads] Rewarded 3: " + success));
     public void ShowBannerFromUI()           => ShowBanner();
     public void HideBannerFromUI()           => HideBanner();
+
+    /// <summary>
+    /// Returns true if any rewarded ad (primary rewarded, dedicated interstitial rewarded,
+    /// or general interstitial fallback) is loaded and ready to show for the given placement (1-3).
+    /// </summary>
+    public bool IsRewardedAdAvailable(int placementNum = 1)
+    {
+        if (IsNoAds()) return false;
+
+        int index = Mathf.Clamp(placementNum - 1, 0, 2);
+
+        // Primary rewarded ad for this placement
+        if (isRewardedLoaded[index] && rewardedAds[index] != null && rewardedAds[index].CanShowAd())
+            return true;
+
+        // Dedicated interstitial rewarded fallback
+        if (isInterstitialRewardedLoaded && interstitialAdRewarded != null && interstitialAdRewarded.CanShowAd())
+            return true;
+
+        // General interstitial fallback
+        if (isInterstitialLoaded && interstitialAd != null && interstitialAd.CanShowAd())
+            return true;
+
+        return false;
+    }
     #endregion
 
     private void OnDestroy()

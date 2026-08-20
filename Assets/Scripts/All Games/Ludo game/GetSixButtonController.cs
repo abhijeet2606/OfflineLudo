@@ -23,6 +23,7 @@ public class GetSixButtonController : MonoBehaviour
     private bool isReady   => rollsMade >= rollsRequired;
     private bool isWaitingForAd = false;
     private bool isVisible = false;
+    private bool lastAdAvailable = true; // tracks previous ad state to avoid redundant UpdateVisuals calls
 
     private static readonly GetSixButtonController[] s_registry = new GetSixButtonController[4];
 
@@ -148,6 +149,19 @@ public class GetSixButtonController : MonoBehaviour
     // Fallback for mobile touch (in case OnMouseDown is blocked)
     private void Update()
     {
+        // Re-evaluate ad availability when button is charged so the visual updates
+        // automatically once an ad finishes loading (only calls UpdateVisuals on change).
+        if (isVisible && isReady && !isWaitingForAd)
+        {
+            bool adNowAvailable = GoogleAdsManager.Instance != null &&
+                                  GoogleAdsManager.Instance.IsRewardedAdAvailable();
+            if (adNowAvailable != lastAdAvailable)
+            {
+                lastAdAvailable = adNowAvailable;
+                UpdateVisuals();
+            }
+        }
+
 #if UNITY_ANDROID || UNITY_IOS
         if (Input.touchCount > 0 && Input.GetTouch(0).phase == TouchPhase.Began)
         {
@@ -194,6 +208,12 @@ public class GetSixButtonController : MonoBehaviour
             return;
         }
 
+        if (!GoogleAdsManager.Instance.IsRewardedAdAvailable())
+        {
+            Debug.LogWarning("[GetSix] No rewarded ad available right now.");
+            return;
+        }
+
         isWaitingForAd = true;
         SetColliderEnabled(false); // prevent double tap while ad loads
 
@@ -226,16 +246,27 @@ public class GetSixButtonController : MonoBehaviour
             counterText.text = $"{Mathf.Min(rollsMade, rollsRequired)}/{rollsRequired}";
         }
 
+        // Check if ads are available (only matters once button is charged)
+        bool adsAvailable = GoogleAdsManager.Instance != null &&
+                            GoogleAdsManager.Instance.IsRewardedAdAvailable();
+        lastAdAvailable = adsAvailable;
+
         // Button sprite
         if (buttonSprite != null)
         {
             buttonSprite.enabled = isVisible;
             if (isVisible)
-                buttonSprite.color = isReady ? readyColor : chargingColor;
+            {
+                if (isReady)
+                    // Charged + ads available → full brightness; charged + no ads → same dim as charging
+                    buttonSprite.color = adsAvailable ? readyColor : chargingColor;
+                else
+                    buttonSprite.color = chargingColor;
+            }
         }
 
-        // Collider only active when visible AND charged
-        SetColliderEnabled(isVisible && isReady);
+        // Collider active only when visible, charged, AND ads available
+        SetColliderEnabled(isVisible && isReady && adsAvailable);
     }
 
     private void SetColliderEnabled(bool enabled)
