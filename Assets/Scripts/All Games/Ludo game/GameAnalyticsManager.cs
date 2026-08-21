@@ -494,6 +494,27 @@ public class GameAnalyticsManager : MonoBehaviour
         AnalyticsService.Instance.RecordEvent(evt);
     }
 
+    /// <summary>
+    /// Track Rewarded 6 activation by player color and cumulative usage count.
+    /// </summary>
+    public void TrackRewardedSix(string playerColor, int countForColor, int totalCount)
+    {
+        if (!IsReady) return;
+
+        // 1. Track in Ludo gameplay actions
+        var evt = new CustomEvent(AnalyticsEvents.LudoAction);
+        evt.Add("action", "rewarded_six");
+        evt.Add("player_color", playerColor);
+        evt.Add("value", countForColor);
+        evt.Add("is_bot", false);
+        AnalyticsService.Instance.RecordEvent(evt);
+
+        // 2. Track in Ad monetization events
+        TrackAdEvent("rewarded", "rewarded_six_granted", $"get_six_{playerColor}");
+
+        Debug.Log($"[Analytics] Tracked Rewarded Six: Color='{playerColor}', CountForColor={countForColor}, TotalCount={totalCount}");
+    }
+
     // ═══════════════════════════════════════════════════════════
     // 12. PERFORMANCE METRICS
     // ═══════════════════════════════════════════════════════════

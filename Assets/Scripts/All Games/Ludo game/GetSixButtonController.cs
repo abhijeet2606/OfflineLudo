@@ -224,8 +224,9 @@ public class GetSixButtonController : MonoBehaviour
             if (success)
             {
                 GameManager.gm.forceSixOnNextRoll = true;
+                RecordRewardedSixAnalytics();
                 DoReset();                          // counter back to 0/5
-                Debug.Log("[GetSix] Ad completed — next roll will be 6!");
+                Debug.Log($"[GetSix] Ad completed — next roll for player {playerIndex} ({GetPlayerColorName()}) will be 6!");
             }
             else
             {
@@ -233,6 +234,65 @@ public class GetSixButtonController : MonoBehaviour
                 Debug.Log("[GetSix] Ad skipped — counter preserved.");
             }
         });
+    }
+
+    // ── Analytics ─────────────────────────────────────────────────────────
+
+    public string GetPlayerColorName()
+    {
+        return playerIndex switch
+        {
+            0 => "blue",
+            1 => "red",
+            2 => "green",
+            3 => "yellow",
+            _ => "unknown"
+        };
+    }
+
+    private void RecordRewardedSixAnalytics()
+    {
+        string color = GetPlayerColorName();
+        string keyColor = $"RewardedSixCount_{color}";
+        string keyTotal = "RewardedSixCount_total";
+
+        int colorCount = PlayerPrefs.GetInt(keyColor, 0) + 1;
+        int totalCount = PlayerPrefs.GetInt(keyTotal, 0) + 1;
+
+        PlayerPrefs.SetInt(keyColor, colorCount);
+        PlayerPrefs.SetInt(keyTotal, totalCount);
+        PlayerPrefs.Save();
+
+        Debug.Log($"[GetSix Analytics] Player '{color}' received 6 via ad! Count for {color}: {colorCount} | Total across all colors: {totalCount}");
+
+        if (GameAnalyticsManager.Instance != null)
+        {
+            GameAnalyticsManager.Instance.TrackRewardedSix(color, colorCount, totalCount);
+        }
+    }
+
+    /// <summary>
+    /// Returns how many times a specific player color has obtained a 6 via rewarded ads.
+    /// </summary>
+    public static int GetRewardedSixCount(int forPlayerIndex)
+    {
+        string color = forPlayerIndex switch
+        {
+            0 => "blue",
+            1 => "red",
+            2 => "green",
+            3 => "yellow",
+            _ => "unknown"
+        };
+        return PlayerPrefs.GetInt($"RewardedSixCount_{color}", 0);
+    }
+
+    /// <summary>
+    /// Returns total times across all player colors a 6 was obtained via rewarded ads.
+    /// </summary>
+    public static int GetTotalRewardedSixCount()
+    {
+        return PlayerPrefs.GetInt("RewardedSixCount_total", 0);
     }
 
     // ── Visuals ───────────────────────────────────────────────────────────
