@@ -1368,6 +1368,10 @@ public class MissionUIManager : MonoBehaviour
             ProgressDataManager.EnsureInstance().AddCoins(challenge.rewardCoins);
         }
 
+        // Play coin sound when reward is claimed
+        if (GameManager.gm != null && GameManager.gm.coinSoundClip != null)
+            GameManager.gm.coinSoundClip.Play();
+
         // Force a UI refresh in case events were missed
         var uiManager = FindObjectOfType<LudoGame.UIManager>();
         if (uiManager != null)

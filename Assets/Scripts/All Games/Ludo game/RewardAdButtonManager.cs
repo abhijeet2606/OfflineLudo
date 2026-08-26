@@ -217,6 +217,10 @@ public class RewardAdButtonManager : MonoBehaviour
             }
             uiManager.UpdateCurrencyUI();
         }
+
+        // Play coin sound when coins are received
+        if (GameManager.gm != null && GameManager.gm.coinSoundClip != null)
+            GameManager.gm.coinSoundClip.Play();
     }
 
     private int GetCurrentCoins()
