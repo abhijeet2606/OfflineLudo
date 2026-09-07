@@ -3345,7 +3345,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &124679520
 RectTransform:
   m_ObjectHideFlags: 0
@@ -32015,7 +32015,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1462059571
 RectTransform:
   m_ObjectHideFlags: 0
@@ -50488,7 +50488,7 @@ MonoBehaviour:
   winAmountText: {fileID: 142144179}
   difficultyText: {fileID: 1657513620}
   doubleRewardButton: {fileID: 931113170}
-  doubleRewardPanel: {fileID: 953138107}
+  doubleRewardPanel: {fileID: 0}
   doubleRewardStatusPanel: {fileID: 48585934}
   doubleRewardStatusText: {fileID: 1073103345}
   backButton: {fileID: 1647224836}

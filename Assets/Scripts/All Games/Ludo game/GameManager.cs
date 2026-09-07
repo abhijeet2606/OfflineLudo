@@ -552,7 +552,7 @@ public class GameManager : MonoBehaviour
             doubleRewardButton.onClick.AddListener(OnDoubleRewardClicked);
         }
 
-        if (doubleRewardPanel != null) doubleRewardPanel.SetActive(false);
+        // if (doubleRewardPanel != null) doubleRewardPanel.SetActive(false);
         if (doubleRewardStatusPanel != null) doubleRewardStatusPanel.SetActive(false);
     }
 

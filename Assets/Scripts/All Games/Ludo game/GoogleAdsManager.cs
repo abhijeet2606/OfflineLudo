@@ -77,6 +77,34 @@ public class GoogleAdsManager : MonoBehaviour
 
     private Action<bool> pendingRewardCallback;
     private bool isDestroyed = false;
+    private bool _appQuitting = false;
+
+    // ── Main-thread dispatch queue ──────────────────────────────────────────
+    // Ad SDK callbacks can arrive on non-Unity threads. Marshalling all Unity
+    // API calls (StartCoroutine, etc.) through this queue prevents SIGSEGV.
+    private readonly System.Collections.Generic.Queue<Action> _mainThreadActions
+        = new System.Collections.Generic.Queue<Action>();
+
+    private void RunOnMainThread(Action action)
+    {
+        if (isDestroyed || _appQuitting || action == null) return;
+        lock (_mainThreadActions)
+            _mainThreadActions.Enqueue(action);
+    }
+
+    private void Update()
+    {
+        if (_mainThreadActions.Count == 0) return;
+        lock (_mainThreadActions)
+        {
+            while (_mainThreadActions.Count > 0)
+            {
+                var action = _mainThreadActions.Dequeue();
+                if (!isDestroyed && !_appQuitting)
+                    action?.Invoke();
+            }
+        }
+    }
 
     private string BANNER_ID_1;
     private string BANNER_ID_2;
@@ -124,12 +152,30 @@ public class GoogleAdsManager : MonoBehaviour
 #endif
     }
 
+    private void OnApplicationQuit()
+    {
+        _appQuitting = true;
+    }
+
+    private void OnApplicationPause(bool paused)
+    {
+        if (paused)
+        {
+            // Stop all retry coroutines immediately when app is backgrounded.
+            // The ad SDK may still call back later, but RunOnMainThread will
+            // guard against executing anything on resume.
+            StopAllCoroutines();
+            bannerRotationCoroutine = null;
+            Debug.Log("[Ads] App paused – retry coroutines stopped.");
+        }
+    }
+
     private void Start()
     {
         MobileAds.Initialize(initStatus =>
         {
             Debug.Log("[Ads] AdMob initialized.");
-            StartCoroutine(DelayedAdLoad());
+            RunOnMainThread(() => StartCoroutine(DelayedAdLoad()));
         });
     }
 
@@ -199,7 +245,7 @@ public class GoogleAdsManager : MonoBehaviour
             Debug.Log($"[Ads] Falling back to Banner Unit ID #{currentBannerIndex + 1} ({GetActiveBannerId()})");
 
             float delay = Mathf.Min(Mathf.Pow(2f, bannerRetryCount), maxRetryDelaySeconds);
-            if (!isDestroyed && this != null) StartCoroutine(RetryBannerLoad(delay));
+            RunOnMainThread(() => StartCoroutine(RetryBannerLoad(delay)));
         };
     }
 
@@ -261,7 +307,7 @@ public class GoogleAdsManager : MonoBehaviour
     private IEnumerator RetryBannerLoad(float delay)
     {
         yield return new WaitForSeconds(delay);
-        LoadBannerAd();
+        if (!isDestroyed && !_appQuitting) LoadBannerAd();
     }
     #endregion
 
@@ -293,7 +339,7 @@ public class GoogleAdsManager : MonoBehaviour
                 }
                 interstitialRetryCount++;
                 float delay = Mathf.Min(Mathf.Pow(2f, interstitialRetryCount), maxRetryDelaySeconds);
-                if (!isDestroyed && this != null) StartCoroutine(RetryInterstitialLoad(delay));
+                RunOnMainThread(() => StartCoroutine(RetryInterstitialLoad(delay)));
                 return;
             }
 
@@ -339,7 +385,7 @@ public class GoogleAdsManager : MonoBehaviour
     private IEnumerator RetryInterstitialLoad(float delay)
     {
         yield return new WaitForSeconds(delay);
-        LoadInterstitialAd();
+        if (!isDestroyed && !_appQuitting) LoadInterstitialAd();
     }
 
     public void LoadInterstitialRewardedAd()
@@ -363,7 +409,7 @@ public class GoogleAdsManager : MonoBehaviour
                 Debug.LogWarning($"[Ads] Dedicated Interstitial Rewarded load failed: {error}");
                 interstitialRewardedRetryCount++;
                 float delay = Mathf.Min(Mathf.Pow(2f, interstitialRewardedRetryCount), maxRetryDelaySeconds);
-                if (!isDestroyed && this != null) StartCoroutine(RetryInterstitialRewardedLoad(delay));
+                RunOnMainThread(() => StartCoroutine(RetryInterstitialRewardedLoad(delay)));
                 return;
             }
 
@@ -405,7 +451,7 @@ public class GoogleAdsManager : MonoBehaviour
     private IEnumerator RetryInterstitialRewardedLoad(float delay)
     {
         yield return new WaitForSeconds(delay);
-        LoadInterstitialRewardedAd();
+        if (!isDestroyed && !_appQuitting) LoadInterstitialRewardedAd();
     }
 
     public void ShowInterstitial()
@@ -494,7 +540,7 @@ public class GoogleAdsManager : MonoBehaviour
                 }
                 rewardedRetryCount[index]++;
                 float delay = Mathf.Min(Mathf.Pow(2f, rewardedRetryCount[index]), maxRetryDelaySeconds);
-                if (!isDestroyed && this != null) StartCoroutine(RetryRewardedLoadPlacement(index, delay));
+                RunOnMainThread(() => StartCoroutine(RetryRewardedLoadPlacement(index, delay)));
                 return;
             }
 
@@ -538,7 +584,7 @@ public class GoogleAdsManager : MonoBehaviour
     private IEnumerator RetryRewardedLoadPlacement(int index, float delay)
     {
         yield return new WaitForSeconds(delay);
-        LoadRewardedAdPlacement(index);
+        if (!isDestroyed && !_appQuitting) LoadRewardedAdPlacement(index);
     }
 
     // Default call -> Placement 1
@@ -673,8 +719,18 @@ public class GoogleAdsManager : MonoBehaviour
         isDestroyed = true;
         Instance = null;
 
+        // Clear pending callback FIRST to prevent FireRewardCallback invoking
+        // into a scene object that may already be destroyed.
+        pendingRewardCallback = null;
+
+        // Drain the main-thread queue so no stale actions run after destroy.
+        lock (_mainThreadActions)
+            _mainThreadActions.Clear();
+
         // Stop all retry coroutines
         StopAllCoroutines();
+        bannerRotationCoroutine = null;
+
         try { bannerView?.Destroy(); } catch { }
         try { interstitialAd?.Destroy(); } catch { }
         try { interstitialAdRewarded?.Destroy(); } catch { }
