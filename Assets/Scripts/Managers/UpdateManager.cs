@@ -135,7 +135,7 @@ public class UpdateManager : MonoBehaviour
 #if UNITY_ANDROID
         Application.OpenURL("market://details?id=com.nhs.offlineludo");
 #elif UNITY_IOS
-        Application.OpenURL("itms-apps://itunes.apple.com/app/idcom.nhs.offlineludo"); // Adjust if iOS ID differs
+        Application.OpenURL("itms-apps://itunes.apple.com/app/id6756413922");
 #else
         Application.OpenURL("https://play.google.com/store/apps/details?id=com.nhs.offlineludo&hl=en_IN");
 #endif
