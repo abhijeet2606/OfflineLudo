@@ -38,6 +38,19 @@ public static class ConfigureFacebookSettings
 
             EditorUtility.SetDirty(settings);
             AssetDatabase.SaveAssets();
+
+            // Ensure AndroidManifest has Facebook components
+            try
+            {
+                var manifestModType = System.Type.GetType("Facebook.Unity.Editor.ManifestMod, Facebook.Unity.Editor");
+                if (manifestModType != null)
+                {
+                    var generateMethod = manifestModType.GetMethod("GenerateManifest", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+                    generateMethod?.Invoke(null, null);
+                }
+            }
+            catch { }
+
             Debug.Log($"[Meta/FB] Configured Facebook App ID ({AppId}) and Client Token successfully.");
         }
         catch (System.Exception ex)
