@@ -123,6 +123,15 @@ public class IAPManager : MonoBehaviour, IStoreListener
         // Track user clicked purchase button
         GameAnalyticsManager.Instance.TrackButtonClick("no_ads_button");
 
+        // Track Meta Initiate Checkout & Add Payment Info
+        float price = GetProductPrice(PRODUCT_NO_ADS);
+        string currency = GetProductCurrency(PRODUCT_NO_ADS);
+        if (MetaAnalyticsManager.Instance != null)
+        {
+            MetaAnalyticsManager.Instance.TrackInitiateCheckout(PRODUCT_NO_ADS, price, currency);
+            MetaAnalyticsManager.Instance.TrackAddPaymentInfo(true);
+        }
+
         Debug.Log("[IAP] Purchasing NO ADS…");
         storeController.InitiatePurchase(PRODUCT_NO_ADS);
     }
@@ -139,6 +148,15 @@ public class IAPManager : MonoBehaviour, IStoreListener
             return;
         }
 
+        // Track Meta Initiate Checkout & Add Payment Info
+        float price = GetProductPrice(productId);
+        string currency = GetProductCurrency(productId);
+        if (MetaAnalyticsManager.Instance != null)
+        {
+            MetaAnalyticsManager.Instance.TrackInitiateCheckout(productId, price, currency);
+            MetaAnalyticsManager.Instance.TrackAddPaymentInfo(true);
+        }
+
         Debug.Log($"[IAP] Purchasing coin pack: {productId}");
         storeController.InitiatePurchase(productId);
     }
@@ -149,6 +167,17 @@ public class IAPManager : MonoBehaviour, IStoreListener
     public PurchaseProcessingResult ProcessPurchase(PurchaseEventArgs args)
     {
         Debug.Log("[IAP] Purchase Success: " + args.purchasedProduct.definition.id);
+
+        // Track Meta Pixel Purchase event with revenue, currency (INR) and transaction ID (deduplicated)
+        float purchasePrice = (float)args.purchasedProduct.metadata.localizedPrice;
+        string purchaseCurrency = string.IsNullOrEmpty(args.purchasedProduct.metadata.isoCurrencyCode) ? "INR" : args.purchasedProduct.metadata.isoCurrencyCode;
+        string txnId = args.purchasedProduct.transactionID;
+        string itemTitle = args.purchasedProduct.metadata.localizedTitle;
+
+        if (MetaAnalyticsManager.Instance != null)
+        {
+            MetaAnalyticsManager.Instance.TrackPurchase(args.purchasedProduct.definition.id, purchasePrice, purchaseCurrency, txnId, itemTitle);
+        }
 
         if (args.purchasedProduct.definition.id == PRODUCT_NO_ADS)
         {
@@ -233,6 +262,28 @@ public class IAPManager : MonoBehaviour, IStoreListener
     {
         if (storeController == null) return null;
         return storeController.products.WithID(productId);
+    }
+
+    public float GetProductPrice(string productId)
+    {
+        if (storeController == null) return 0f;
+        Product p = storeController.products.WithID(productId);
+        if (p != null && p.metadata != null)
+        {
+            return (float)p.metadata.localizedPrice;
+        }
+        return 0f;
+    }
+
+    public string GetProductCurrency(string productId)
+    {
+        if (storeController == null) return "INR";
+        Product p = storeController.products.WithID(productId);
+        if (p != null && p.metadata != null && !string.IsNullOrEmpty(p.metadata.isoCurrencyCode))
+        {
+            return p.metadata.isoCurrencyCode;
+        }
+        return "INR";
     }
 
     public bool IsIAPInitialized()
