@@ -43,6 +43,8 @@ __MACOSX/
 .utmp/
 Apk/
 *_XCode/
+iOS Build/
+[iI][oO][sS] [bB]uild/
 
 # Crashlytics
 crashlytics-build.properties
