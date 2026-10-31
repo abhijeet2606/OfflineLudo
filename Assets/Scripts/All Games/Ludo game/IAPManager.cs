@@ -208,7 +208,17 @@ public class IAPManager : MonoBehaviour, IStoreListener
     {
         Debug.LogError("[IAP] Purchase Failed: " + failureReason);
 
-        if (product.definition.id == PRODUCT_NO_ADS)
+        string productId = (product != null && product.definition != null) ? product.definition.id : "unknown";
+        float failedPrice = GetProductPrice(productId);
+        string failedCurrency = GetProductCurrency(productId);
+
+        // Track Meta Pixel purchase failure / cancellation for funnel drop-off analysis
+        if (MetaAnalyticsManager.Instance != null)
+        {
+            MetaAnalyticsManager.Instance.TrackPurchaseFailed(productId, failureReason.ToString(), failedPrice, failedCurrency);
+        }
+
+        if (productId == PRODUCT_NO_ADS)
         {
             // Track analytics purchase failure
             if (GameAnalyticsManager.Instance != null)
@@ -217,19 +227,19 @@ public class IAPManager : MonoBehaviour, IStoreListener
                 GameAnalyticsManager.Instance.TrackError("iap_failure", $"No ads purchase failed: {failureReason}");
             }
         }
-        else if (IsCoinPackProduct(product.definition.id))
+        else if (IsCoinPackProduct(productId))
         {
             // Coin pack failed - trigger event
-            Debug.LogError("[IAP] Coin pack purchase failed: " + product.definition.id + " | " + failureReason);
+            Debug.LogError("[IAP] Coin pack purchase failed: " + productId + " | " + failureReason);
             
-            try { OnCoinPackPurchaseFailed?.Invoke(product.definition.id); } 
+            try { OnCoinPackPurchaseFailed?.Invoke(productId); } 
             catch (Exception e) { Debug.LogWarning("[IAP] OnCoinPackPurchaseFailed error: " + e.Message); }
 
             // Track analytics for coin pack failure
             if (GameAnalyticsManager.Instance != null)
             {
-                GameAnalyticsManager.Instance.TrackIapResult(product.definition.id, false, failureReason.ToString());
-                GameAnalyticsManager.Instance.TrackError("iap_failure", $"Coin pack {product.definition.id} failed: {failureReason}");
+                GameAnalyticsManager.Instance.TrackIapResult(productId, false, failureReason.ToString());
+                GameAnalyticsManager.Instance.TrackError("iap_failure", $"Coin pack {productId} failed: {failureReason}");
             }
         }
     }

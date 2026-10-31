@@ -315,6 +315,28 @@ public class MetaAnalyticsManager : MonoBehaviour
         Debug.Log($"[MetaAnalytics] 💰 PURCHASE EVENT SENT: {productId} | {price} {currency} | Txn: {transactionId}");
     }
 
+    /// <summary>
+    /// Tracks purchase attempt failure or cancellation for funnel analysis against successful purchases.
+    /// Does NOT call FB.LogPurchase so ROAS / revenue metrics remain accurate.
+    /// </summary>
+    public void TrackPurchaseFailed(string productId, string failureReason, float price = 0f, string currency = "INR")
+    {
+        if (!isInitialized || !FB.IsInitialized) return;
+
+        if (string.IsNullOrEmpty(currency)) currency = "INR";
+
+        var parameters = new Dictionary<string, object>
+        {
+            { AppEventParameterName.ContentID, productId },
+            { AppEventParameterName.ContentType, "in_app_purchase" },
+            { "failure_reason", failureReason },
+            { AppEventParameterName.Currency, currency }
+        };
+
+        FB.LogAppEvent("purchase_failed", price > 0 ? (float?)price : null, parameters);
+        Debug.Log($"[MetaAnalytics] ⚠️ PURCHASE FAILED EVENT SENT: {productId} | Reason: {failureReason} | {price} {currency}");
+    }
+
     // ─────────────────────────────────────────────────────────────
     // 10. SPEND CREDITS / COINS
     // ─────────────────────────────────────────────────────────────
