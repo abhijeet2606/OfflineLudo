@@ -57,6 +57,26 @@ namespace Facebook.Unity.PostProcess
             string updated = PodfileEditor.AppendTargetIfMissing(contents, UnityAppTargetName);
             updated = PodfileEditor.ForceDynamicFrameworkLinkage(updated);
 
+            if (!updated.Contains("Pods/Target Support Files/**/*.{xcconfig,sh}"))
+            {
+                updated += @"
+
+post_install do |installer|
+  Dir.glob(""Pods/Target Support Files/**/*.{xcconfig,sh}"").each do |file|
+    text = File.read(file)
+    File.write(file, text.gsub(/DT_TOOLCHAIN_DIR/, 'TOOLCHAIN_DIR'))
+  end
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      if config.build_settings['LIBRARY_SEARCH_PATHS']
+        config.build_settings['LIBRARY_SEARCH_PATHS'] = config.build_settings['LIBRARY_SEARCH_PATHS'].gsub('$(DT_TOOLCHAIN_DIR)', '$(TOOLCHAIN_DIR)').gsub('${DT_TOOLCHAIN_DIR}', '${TOOLCHAIN_DIR}')
+      end
+    end
+  end
+end
+";
+            }
+
             if (updated != contents)
             {
                 File.WriteAllText(podfilePath, updated);
