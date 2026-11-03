@@ -188,6 +188,12 @@ public class GameAnalyticsManager : MonoBehaviour
 
     private void TrackFirstOpen()
     {
+        if (MetaAnalyticsManager.Instance != null)
+        {
+            MetaAnalyticsManager.Instance.TrackFirstOpen();
+            MetaAnalyticsManager.Instance.TrackCompleteRegistration("guest");
+        }
+
         if (!IsReady) return;
         var evt = new CustomEvent(AnalyticsEvents.FirstOpen);
         evt.Add("game_name",   Application.productName);
@@ -197,6 +203,11 @@ public class GameAnalyticsManager : MonoBehaviour
 
     private void TrackSessionStart()
     {
+        if (MetaAnalyticsManager.Instance != null)
+        {
+            MetaAnalyticsManager.Instance.TrackLogin("guest");
+        }
+
         if (!IsReady) return;
         var evt = new CustomEvent(AnalyticsEvents.SessionStart);
         evt.Add("session_id",     currentSessionId);
@@ -313,6 +324,11 @@ public class GameAnalyticsManager : MonoBehaviour
     /// </summary>
     public void TrackGameStart(int playerCount, string mode, int entryFee)
     {
+        if (MetaAnalyticsManager.Instance != null)
+        {
+            MetaAnalyticsManager.Instance.TrackGameStart(mode, playerCount);
+        }
+
         if (!IsReady) return;
 
         gameStartTime      = Time.realtimeSinceStartup;
@@ -331,6 +347,16 @@ public class GameAnalyticsManager : MonoBehaviour
     /// </summary>
     public void TrackGameEnd(string result, int coinsEarned, int coinsLost)
     {
+        if (MetaAnalyticsManager.Instance != null)
+        {
+            bool won = result == "win" || result == "won";
+            MetaAnalyticsManager.Instance.TrackLevelCompletion(currentGameMode, won, coinsEarned);
+            if (won)
+            {
+                MetaAnalyticsManager.Instance.TrackTutorialCompletion(true);
+            }
+        }
+
         if (!IsReady) return;
 
         int durationSec = Mathf.RoundToInt(Time.realtimeSinceStartup - gameStartTime);
@@ -430,6 +456,11 @@ public class GameAnalyticsManager : MonoBehaviour
     /// </summary>
     public void TrackEconomy(string action, int amount, string source, int balanceAfter)
     {
+        if (action == "spend" && MetaAnalyticsManager.Instance != null)
+        {
+            MetaAnalyticsManager.Instance.TrackSpendCredits(amount, source);
+        }
+
         if (!IsReady) return;
         var evt = new CustomEvent(AnalyticsEvents.EconomyEvent);
         evt.Add("action", action);

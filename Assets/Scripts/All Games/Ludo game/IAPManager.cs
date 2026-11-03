@@ -123,6 +123,15 @@ public class IAPManager : MonoBehaviour, IStoreListener
         // Track user clicked purchase button
         GameAnalyticsManager.Instance.TrackButtonClick("no_ads_button");
 
+        // Track Meta Initiate Checkout & Add Payment Info
+        float price = GetProductPrice(PRODUCT_NO_ADS);
+        string currency = GetProductCurrency(PRODUCT_NO_ADS);
+        if (MetaAnalyticsManager.Instance != null)
+        {
+            MetaAnalyticsManager.Instance.TrackInitiateCheckout(PRODUCT_NO_ADS, price, currency);
+            MetaAnalyticsManager.Instance.TrackAddPaymentInfo(true);
+        }
+
         Debug.Log("[IAP] Purchasing NO ADS…");
         storeController.InitiatePurchase(PRODUCT_NO_ADS);
     }
@@ -139,6 +148,15 @@ public class IAPManager : MonoBehaviour, IStoreListener
             return;
         }
 
+        // Track Meta Initiate Checkout & Add Payment Info
+        float price = GetProductPrice(productId);
+        string currency = GetProductCurrency(productId);
+        if (MetaAnalyticsManager.Instance != null)
+        {
+            MetaAnalyticsManager.Instance.TrackInitiateCheckout(productId, price, currency);
+            MetaAnalyticsManager.Instance.TrackAddPaymentInfo(true);
+        }
+
         Debug.Log($"[IAP] Purchasing coin pack: {productId}");
         storeController.InitiatePurchase(productId);
     }
@@ -149,6 +167,17 @@ public class IAPManager : MonoBehaviour, IStoreListener
     public PurchaseProcessingResult ProcessPurchase(PurchaseEventArgs args)
     {
         Debug.Log("[IAP] Purchase Success: " + args.purchasedProduct.definition.id);
+
+        // Track Meta Pixel Purchase event with revenue, currency (INR) and transaction ID (deduplicated)
+        float purchasePrice = (float)args.purchasedProduct.metadata.localizedPrice;
+        string purchaseCurrency = string.IsNullOrEmpty(args.purchasedProduct.metadata.isoCurrencyCode) ? "INR" : args.purchasedProduct.metadata.isoCurrencyCode;
+        string txnId = args.purchasedProduct.transactionID;
+        string itemTitle = args.purchasedProduct.metadata.localizedTitle;
+
+        if (MetaAnalyticsManager.Instance != null)
+        {
+            MetaAnalyticsManager.Instance.TrackPurchase(args.purchasedProduct.definition.id, purchasePrice, purchaseCurrency, txnId, itemTitle);
+        }
 
         if (args.purchasedProduct.definition.id == PRODUCT_NO_ADS)
         {
@@ -179,7 +208,17 @@ public class IAPManager : MonoBehaviour, IStoreListener
     {
         Debug.LogError("[IAP] Purchase Failed: " + failureReason);
 
-        if (product.definition.id == PRODUCT_NO_ADS)
+        string productId = (product != null && product.definition != null) ? product.definition.id : "unknown";
+        float failedPrice = GetProductPrice(productId);
+        string failedCurrency = GetProductCurrency(productId);
+
+        // Track Meta Pixel purchase failure / cancellation for funnel drop-off analysis
+        if (MetaAnalyticsManager.Instance != null)
+        {
+            MetaAnalyticsManager.Instance.TrackPurchaseFailed(productId, failureReason.ToString(), failedPrice, failedCurrency);
+        }
+
+        if (productId == PRODUCT_NO_ADS)
         {
             // Track analytics purchase failure
             if (GameAnalyticsManager.Instance != null)
@@ -188,19 +227,19 @@ public class IAPManager : MonoBehaviour, IStoreListener
                 GameAnalyticsManager.Instance.TrackError("iap_failure", $"No ads purchase failed: {failureReason}");
             }
         }
-        else if (IsCoinPackProduct(product.definition.id))
+        else if (IsCoinPackProduct(productId))
         {
             // Coin pack failed - trigger event
-            Debug.LogError("[IAP] Coin pack purchase failed: " + product.definition.id + " | " + failureReason);
+            Debug.LogError("[IAP] Coin pack purchase failed: " + productId + " | " + failureReason);
             
-            try { OnCoinPackPurchaseFailed?.Invoke(product.definition.id); } 
+            try { OnCoinPackPurchaseFailed?.Invoke(productId); } 
             catch (Exception e) { Debug.LogWarning("[IAP] OnCoinPackPurchaseFailed error: " + e.Message); }
 
             // Track analytics for coin pack failure
             if (GameAnalyticsManager.Instance != null)
             {
-                GameAnalyticsManager.Instance.TrackIapResult(product.definition.id, false, failureReason.ToString());
-                GameAnalyticsManager.Instance.TrackError("iap_failure", $"Coin pack {product.definition.id} failed: {failureReason}");
+                GameAnalyticsManager.Instance.TrackIapResult(productId, false, failureReason.ToString());
+                GameAnalyticsManager.Instance.TrackError("iap_failure", $"Coin pack {productId} failed: {failureReason}");
             }
         }
     }
@@ -233,6 +272,28 @@ public class IAPManager : MonoBehaviour, IStoreListener
     {
         if (storeController == null) return null;
         return storeController.products.WithID(productId);
+    }
+
+    public float GetProductPrice(string productId)
+    {
+        if (storeController == null) return 0f;
+        Product p = storeController.products.WithID(productId);
+        if (p != null && p.metadata != null)
+        {
+            return (float)p.metadata.localizedPrice;
+        }
+        return 0f;
+    }
+
+    public string GetProductCurrency(string productId)
+    {
+        if (storeController == null) return "INR";
+        Product p = storeController.products.WithID(productId);
+        if (p != null && p.metadata != null && !string.IsNullOrEmpty(p.metadata.isoCurrencyCode))
+        {
+            return p.metadata.isoCurrencyCode;
+        }
+        return "INR";
     }
 
     public bool IsIAPInitialized()

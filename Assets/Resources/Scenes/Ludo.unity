@@ -33339,7 +33339,7 @@ MonoBehaviour:
   productsContainer: {fileID: 8882941606687739904}
   productPrefab: {fileID: 9159699668986491211, guid: 4b7d0dfb30163554d842fe590693de13, type: 3}
   adsStatusPanel: {fileID: 4679602423356241186}
-  adsStatusText: {fileID: 1068296241}
+  adsStatusText: {fileID: 1038000782}
   panelDisplayTime: 3
   backgroundSprites:
   - productId: coins_small
