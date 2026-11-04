@@ -103,6 +103,53 @@ end
             else
             {
                 XCodePostProcess.UpdatePlistAtPath(plistPath);
+
+                // Explicitly ensure FacebookAppID, FacebookClientToken, FacebookDisplayName, and URL schemes are written to Info.plist
+                PlistDocument plist = new PlistDocument();
+                plist.ReadFromFile(plistPath);
+                PlistElementDict rootDict = plist.root;
+
+                rootDict.SetString("FacebookAppID", "1125352943193643");
+                rootDict.SetString("FacebookClientToken", "cf5b6aba6245d1093cc944b887a98189");
+                rootDict.SetString("FacebookDisplayName", "Offline Ludo");
+
+                PlistElementArray urlTypes = rootDict["CFBundleURLTypes"] as PlistElementArray;
+                if (urlTypes == null)
+                {
+                    urlTypes = rootDict.CreateArray("CFBundleURLTypes");
+                }
+                bool fbSchemeFound = false;
+                foreach (var element in urlTypes.values)
+                {
+                    var dict = element.AsDict();
+                    if (dict != null && dict["CFBundleURLSchemes"] is PlistElementArray schemes)
+                    {
+                        foreach (var scheme in schemes.values)
+                        {
+                            if (scheme.AsString() == "fb1125352943193643")
+                            {
+                                fbSchemeFound = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (!fbSchemeFound)
+                {
+                    PlistElementDict fbDict = urlTypes.AddDict();
+                    PlistElementArray schemes = fbDict.CreateArray("CFBundleURLSchemes");
+                    schemes.AddString("fb1125352943193643");
+                }
+
+                PlistElementArray queriesSchemes = rootDict["LSApplicationQueriesSchemes"] as PlistElementArray;
+                if (queriesSchemes == null)
+                {
+                    queriesSchemes = rootDict.CreateArray("LSApplicationQueriesSchemes");
+                }
+                queriesSchemes.AddString("fbapi");
+                queriesSchemes.AddString("fb-messenger-share-api");
+
+                plist.WriteToFile(plistPath);
             }
 
             string projectPath = PBXProject.GetPBXProjectPath(pathToBuiltProject);
