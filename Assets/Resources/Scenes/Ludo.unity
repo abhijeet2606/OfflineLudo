@@ -32312,10 +32312,10 @@ MonoBehaviour:
   iosBannerId1: ca-app-pub-4650825417220512/3403635911
   iosBannerId2: ca-app-pub-4650825417220512/3403635911
   iosInterstitialId: ca-app-pub-4650825417220512/9777472578
-  iosInterstitialIdRewarded: ca-app-pub-4650825417220512/1684964448
-  iosRewardedId1: ca-app-pub-4650825417220512/4183995429
+  iosInterstitialIdRewarded: ca-app-pub-4650825417220512/4183995429
+  iosRewardedId1: ca-app-pub-4650825417220512/9652531259
   iosRewardedId2: ca-app-pub-4650825417220512/9652531259
-  iosRewardedId3: ca-app-pub-4650825417220512/4183995429
+  iosRewardedId3: ca-app-pub-4650825417220512/9652531259
   maxRetryDelaySeconds: 10
   bannerRotationIntervalSeconds: 45
 --- !u!1 &1477083743

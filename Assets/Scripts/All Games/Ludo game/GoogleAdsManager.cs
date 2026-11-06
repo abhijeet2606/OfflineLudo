@@ -33,12 +33,12 @@ public class GoogleAdsManager : MonoBehaviour
 
     [Header("iOS Interstitial & Rewarded")]
     [SerializeField] private string iosInterstitialId         = "ca-app-pub-4650825417220512/9777472578";
-    [SerializeField] private string iosInterstitialIdRewarded = "ca-app-pub-4650825417220512/1684964448";
+    [SerializeField] private string iosInterstitialIdRewarded = "ca-app-pub-4650825417220512/4183995429";
 
     [Header("iOS Rewarded Placements")]
-    [SerializeField] private string iosRewardedId1 = "ca-app-pub-4650825417220512/4183995429";
+    [SerializeField] private string iosRewardedId1 = "ca-app-pub-4650825417220512/9652531259";
     [SerializeField] private string iosRewardedId2 = "ca-app-pub-4650825417220512/9652531259";
-    [SerializeField] private string iosRewardedId3 = "ca-app-pub-4650825417220512/4183995429";
+    [SerializeField] private string iosRewardedId3 = "ca-app-pub-4650825417220512/9652531259";
 
     [Header("Behaviour")]
     private float interstitialCooldown = 30f;
@@ -132,14 +132,14 @@ public class GoogleAdsManager : MonoBehaviour
         REWARDED_IDS[1] = useTestAds ? "ca-app-pub-3940256099942544/5224354917" : (string.IsNullOrEmpty(androidRewardedId2) ? androidRewardedId1 : androidRewardedId2);
         REWARDED_IDS[2] = useTestAds ? "ca-app-pub-3940256099942544/5224354917" : (string.IsNullOrEmpty(androidRewardedId3) ? androidRewardedId1 : androidRewardedId3);
 #elif UNITY_IOS
-        BANNER_ID_1              = "ca-app-pub-3940256099942544/2934735716";
-        BANNER_ID_2              = "ca-app-pub-3940256099942544/2934735716";
-        INTERSTITIAL_ID          = "ca-app-pub-3940256099942544/4411468910";
-        INTERSTITIAL_ID_REWARDED = "ca-app-pub-3940256099942544/4411468910";
+        BANNER_ID_1              = useTestAds ? "ca-app-pub-3940256099942544/2934735716" : (string.IsNullOrEmpty(iosBannerId1) ? "ca-app-pub-4650825417220512/3403635911" : iosBannerId1);
+        BANNER_ID_2              = useTestAds ? "ca-app-pub-3940256099942544/2934735716" : (string.IsNullOrEmpty(iosBannerId2) ? BANNER_ID_1 : iosBannerId2);
+        INTERSTITIAL_ID          = useTestAds ? "ca-app-pub-3940256099942544/4411468910" : (string.IsNullOrEmpty(iosInterstitialId) ? "ca-app-pub-4650825417220512/9777472578" : iosInterstitialId);
+        INTERSTITIAL_ID_REWARDED = useTestAds ? "ca-app-pub-3940256099942544/4411468910" : (string.IsNullOrEmpty(iosInterstitialIdRewarded) ? "ca-app-pub-4650825417220512/4183995429" : iosInterstitialIdRewarded);
 
-        REWARDED_IDS[0] = "ca-app-pub-3940256099942544/1712485313";
-        REWARDED_IDS[1] = "ca-app-pub-3940256099942544/1712485313";
-        REWARDED_IDS[2] = "ca-app-pub-3940256099942544/1712485313";
+        REWARDED_IDS[0] = useTestAds ? "ca-app-pub-3940256099942544/1712485313" : (string.IsNullOrEmpty(iosRewardedId1) ? "ca-app-pub-4650825417220512/9652531259" : iosRewardedId1);
+        REWARDED_IDS[1] = useTestAds ? "ca-app-pub-3940256099942544/1712485313" : (string.IsNullOrEmpty(iosRewardedId2) ? REWARDED_IDS[0] : iosRewardedId2);
+        REWARDED_IDS[2] = useTestAds ? "ca-app-pub-3940256099942544/1712485313" : (string.IsNullOrEmpty(iosRewardedId3) ? REWARDED_IDS[0] : iosRewardedId3);
 #else
         BANNER_ID_1              = androidBannerId1;
         BANNER_ID_2              = string.IsNullOrEmpty(androidBannerId2) ? androidBannerId1 : androidBannerId2;
