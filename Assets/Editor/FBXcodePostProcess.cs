@@ -176,6 +176,8 @@ end
             {
                 project.SetBuildProperty(targetGuid, "SWIFT_VERSION", "5.0");
             }
+
+            project.SetBuildProperty(targetGuid, "TARGETED_DEVICE_FAMILY", "1,2");
         }
 
         // The .xcodeproj name, and the directory Swift nests Info.plist in. Not the target name.
