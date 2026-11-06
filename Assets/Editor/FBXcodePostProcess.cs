@@ -112,6 +112,7 @@ end
                 rootDict.SetString("FacebookAppID", "1125352943193643");
                 rootDict.SetString("FacebookClientToken", "cf5b6aba6245d1093cc944b887a98189");
                 rootDict.SetString("FacebookDisplayName", "Offline Ludo");
+                rootDict.SetBoolean("ITSAppUsesNonExemptEncryption", false);
 
                 PlistElementArray urlTypes = rootDict["CFBundleURLTypes"] as PlistElementArray;
                 if (urlTypes == null)
